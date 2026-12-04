@@ -167,7 +167,6 @@ fun Project.setupCoreLib() {
             variant.sources.resources
                 ?.addGeneratedSourceDirectory(syncResources, SyncWithDir::outputFolder)
 
-            val stubTask = tasks.getByPath(":stub:transform${variantCapped}Apk")
             val syncAssets = tasks.register("sync${variantCapped}Assets", SyncWithDir::class) {
                 outputFolder.set(layout.buildDirectory.dir("$variantName/assets"))
                 into(outputFolder)
@@ -184,10 +183,6 @@ fun Project.setupCoreLib() {
                     if (dir.exists()) {
                         from(dir) { include("applist_payload.zip") }
                     }
-                }
-                from(stubTask) {
-                    include { it.name.endsWith(".apk") }
-                    rename { "stub.apk" }
                 }
                 filesMatching("**/util_functions.sh") {
                     filter {
@@ -270,8 +265,7 @@ fun Project.setupAppCommon() {
                 // Always add a transformation to set comments on the APK
                 this.transformations.add {
                     it.eocdComment = ("version=${Config.version}\n" +
-                            "versionCode=${Config.versionCode}\n" +
-                            "stubVersion=${Config.stubVersion}\n").toByteArray()
+                            "versionCode=${Config.versionCode}\n").toByteArray()
                 }
             }
 

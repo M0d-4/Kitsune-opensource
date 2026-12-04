@@ -294,14 +294,6 @@ fun HomeScreen(
             },
             second = {
                 Text(
-                    text = stringResource(CoreR.string.home_support_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
-                )
-
-                Text(
                     text = stringResource(CoreR.string.home_follow_title),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
@@ -680,7 +672,7 @@ private fun StatusCard(
     val statuses = listOf(
         StatusInfo(
             label = stringResource(CoreR.string.zygisk),
-            status = stringResource(if (Info.isZygiskEnabled) CoreR.string.enabled else CoreR.string.disabled)
+            status = stringResource(if (Info.isZygiskAvailable) CoreR.string.enabled else CoreR.string.disabled)
         ),
         StatusInfo(
             label = stringResource(CoreR.string.ramdisk),
@@ -792,29 +784,8 @@ private data class LinkInfo(val label: Int, val icon: Int, val url: String)
 private data class DeveloperInfo(val name: String, val links: List<LinkInfo>)
 
 private val developers = listOf(
-    DeveloperInfo("Kitsune Mask", listOf(
-        LinkInfo(CoreR.string.link_kitsune_ufork, CoreR.drawable.ic_favorite, "https://t.me/KitsuneUfork"),
-        LinkInfo(CoreR.string.link_kitsune_discussion, CoreR.drawable.ic_favorite, "https://t.me/Kitsune_Discussion"),
-    )),
-    DeveloperInfo("topjohnwu (Magisk)", listOf(
-        LinkInfo(CoreR.string.github, CoreR.drawable.ic_github, Const.Url.SOURCE_CODE_URL),
-    )),
-    DeveloperInfo("vvb2060", listOf(
-        LinkInfo(CoreR.string.twitter, CoreR.drawable.ic_twitter, "https://x.com/vvb2060"),
-        LinkInfo(CoreR.string.github, CoreR.drawable.ic_github, "https://github.com/vvb2060"),
-    )),
-    DeveloperInfo("yujincheng08", listOf(
-        LinkInfo(CoreR.string.sponsor, CoreR.drawable.ic_favorite, "https://github.com/sponsors/yujincheng08"),
-        LinkInfo(CoreR.string.twitter, CoreR.drawable.ic_twitter, "https://x.com/shanasaimoe"),
-        LinkInfo(CoreR.string.github, CoreR.drawable.ic_github, "https://github.com/yujincheng08"),
-    )),
-    DeveloperInfo("aviraxp", listOf(
-        LinkInfo(CoreR.string.sponsor, CoreR.drawable.ic_favorite, "https://ko-fi.com/A46115EM"),
-        LinkInfo(CoreR.string.github, CoreR.drawable.ic_github, "https://github.com/aviraxp"),
-    )),
-    DeveloperInfo("canyie", listOf(
-        LinkInfo(CoreR.string.twitter, CoreR.drawable.ic_twitter, "https://x.com/canyie2977"),
-        LinkInfo(CoreR.string.github, CoreR.drawable.ic_github, "https://github.com/canyie"),
+    DeveloperInfo("Mod4", listOf(
+        LinkInfo(CoreR.string.github, CoreR.drawable.ic_github, "https://github.com/M0d-4"),
     )),
 )
 
@@ -877,13 +848,53 @@ private fun UninstallComposableDialog(
     MagiskDialog(
         modifier = modifier,
         onDismissRequest = onDismiss,
-        title = stringResource(CoreR.string.uninstall_magisk_title),
-        confirmText = stringResource(CoreR.string.complete_uninstall),
-        onConfirm = onCompleteUninstall,
-        dismissText = stringResource(CoreR.string.restore_img),
-        onDismiss = onRestoreImage,
+        icon = {
+            androidx.compose.material3.Icon(
+                imageVector = androidx.compose.material.icons.Icons.Default.Delete,
+                contentDescription = null,
+            )
+        },
+        title = {
+            Text(
+                text = stringResource(CoreR.string.uninstall_magisk_title),
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        },
     ) {
-        Text(text = stringResource(CoreR.string.uninstall_magisk_msg))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(text = stringResource(CoreR.string.uninstall_magisk_msg))
+            Spacer(Modifier.height(20.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                androidx.compose.material3.Button(
+                    onClick = onRestoreImage,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                ) { Text(stringResource(CoreR.string.restore_img)) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.Button(
+                    onClick = onCompleteUninstall,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) { Text(stringResource(CoreR.string.complete_uninstall)) }
+            }
+        }
     }
 }
 

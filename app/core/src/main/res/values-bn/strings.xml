@@ -22,7 +22,6 @@
 
     <string name="home_notice_content">শুধুমাত্র অফিসিয়াল গিটহাব পেজ থেকে ম্যাজিস্ক ডাউনলোড করুন। অজানা উৎস থেকে ফাইল ক্ষতিকর হতে পারে!</string>
     <string name="home_support_title">আমাদের সমর্থন</string>
-    <string name="home_follow_title">আমাদের অনুসরণ করো</string>
     <string name="home_item_source">সূত্র</string>
     <string name="home_support_content">ম্যাজিস্ক হল, এবং সবসময় থাকবে, বিনামূল্যে, এবং ওপেন সোর্স। তবে আপনি দান করার মাধ্যমে আমাদের দেখাতে পারেন যে আপনি যত্নশীল।</string>
     <string name="home_installed_version">ইনস্টল করা হয়েছে</string>

@@ -2,7 +2,8 @@ package com.topjohnwu.magisk.core.model.su
 
 class SuPolicy(
     var uid: Int,
-    var policy: Int = DENY,
+    var policy: Int = QUERY,
+    var remain: Long = -1L,
     var logging: Boolean = true,
     var notification: Boolean = true,
 ) {
@@ -14,11 +15,12 @@ class SuPolicy(
     }
 
     fun toMap(): MutableMap<String, Any> {
+        // remain <= 0: forever (0) or once (-1); otherwise seconds from now
+        val until = if (remain <= 0) remain else System.currentTimeMillis() / 1000 + remain
         return mutableMapOf(
             "uid" to uid,
             "policy" to policy,
-            // Timed grants are no longer supported; all policies are permanent
-            "until" to 0,
+            "until" to until,
             "logging" to logging,
             "notification" to notification
         )

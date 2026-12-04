@@ -22,7 +22,6 @@
 
     <string name="home_notice_content">Laden Sie Kitsune Mask NUR von der offiziellen Github Seite herunter. Dateien aus unbekannten Quellen können bösartig sein!</string>
     <string name="home_support_title">Unterstütze uns</string>
-    <string name="home_follow_title">Folge uns</string>
     <string name="home_item_source">Quelle</string>
     <string name="home_support_content">Kitsune Mask ist und wird immer frei und quelloffen sein. Du kannst uns jedoch jederzeit mit einer kleinen Spende unterstützen.</string>
     <string name="home_installed_version">Installiert</string>

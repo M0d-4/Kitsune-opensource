@@ -95,6 +95,7 @@ class HomeViewModel(
     }
 
     override suspend fun doLoadWork() {
+        Info.refreshExternalZygisk()
         _uiState.update {
             it.copy(
                 appState = State.LOADING,
@@ -105,11 +106,10 @@ class HomeViewModel(
         }
         Info.fetchUpdate(svc)?.apply {
             latestUpdate = this
-            val isDebug = Config.updateChannel == Config.Value.DEBUG_CHANNEL
             _uiState.update {
                 it.copy(
                     appState = if (BuildConfig.APP_VERSION_CODE < versionCode) State.OUTDATED else State.UP_TO_DATE,
-                    managerRemoteVersion = "$version ($versionCode)" + if (isDebug) " (D)" else ""
+                    managerRemoteVersion = version
                 )
             }
         } ?: run {

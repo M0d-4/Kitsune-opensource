@@ -1,5 +1,24 @@
 package com.topjohnwu.magisk.ui.superuser
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import com.topjohnwu.magisk.ui.component.MagiskDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +35,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -74,6 +95,15 @@ fun SuperuserScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(CoreR.string.superuser)) },
+                actions = {
+                    // Always reachable, independent of the floating button
+                    IconButton(onClick = openGrant) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = stringResource(CoreR.string.superuser_grant),
+                        )
+                    }
+                },
                 scrollBehavior = scrollBehavior
             )
         },
@@ -94,6 +124,22 @@ fun SuperuserScreen(
             }
         }
     ) { padding ->
+        val suListEnabled by viewModel.suListEnabled.collectAsStateWithLifecycle()
+        var pendingMode by remember { mutableStateOf<Boolean?>(null) }
+        pendingMode?.let { target ->
+            SwitchModeDialog(
+                toSuList = target,
+                onConfirm = {
+                    viewModel.setSuListMode(target)
+                    pendingMode = null
+                },
+                onDismiss = { pendingMode = null },
+            )
+        }
+        val openHide = dropUnlessResumed {
+            navigator.push(if (suListEnabled) Route.SuList else Route.DenyList)
+        }
+
         if (uiState.loading) {
             Box(
                 modifier = Modifier
@@ -102,35 +148,6 @@ fun SuperuserScreen(
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator()
-            }
-            return@Scaffold
-        }
-
-        if (uiState.policies.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(horizontal = 32.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(CoreR.drawable.ic_superuser),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.size(64.dp)
-                    )
-                    Text(
-                        text = stringResource(CoreR.string.superuser_policy_none),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
             }
             return@Scaffold
         }
@@ -156,13 +173,44 @@ fun SuperuserScreen(
                 ),
             contentPadding = PaddingValues(
                 start = 12.dp,
-                top = padding.calculateTopPadding() + 16.dp,
+                top = padding.calculateTopPadding() + 12.dp,
                 end = 12.dp,
                 bottom = listBottomPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            item(key = "mode", span = { GridItemSpan(maxLineSpan) }) {
+                ModeSwitcher(
+                    suList = suListEnabled,
+                    onSelect = { toSuList -> if (toSuList != suListEnabled) pendingMode = toSuList },
+                )
+            }
+            item(key = "actions", span = { GridItemSpan(maxLineSpan) }) {
+                GrantHideBar(onGrant = openGrant, onHide = openHide)
+            }
+            item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    text = stringResource(CoreR.string.su_root_permissions),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
+                )
+            }
+            if (uiState.policies.isEmpty()) {
+                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        text = stringResource(CoreR.string.superuser_policy_none),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp)
+                    )
+                }
+            }
             items(
                 items = uiState.policies,
                 key = { "${it.uid}_${it.packageName}" },
@@ -183,6 +231,159 @@ fun SuperuserScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ModeSwitcher(
+    suList: Boolean,
+    onSelect: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(32.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(6.dp)
+    ) {
+        ModeSegment(
+            label = stringResource(CoreR.string.denylist),
+            icon = Icons.Default.VisibilityOff,
+            selected = !suList,
+            onClick = { onSelect(false) },
+            modifier = Modifier.weight(1f),
+        )
+        ModeSegment(
+            label = "SuList",
+            icon = Icons.Default.Security,
+            selected = suList,
+            onClick = { onSelect(true) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun ModeSegment(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .height(52.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+            )
+            .clickable(onClick = onClick)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun GrantHideBar(
+    onGrant: () -> Unit,
+    onHide: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(60.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clickable(onClick = onGrant)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(CoreR.string.grant),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+        Box(
+            Modifier
+                .width(1.dp)
+                .height(28.dp)
+                .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.3f))
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clickable(onClick = onHide)
+        ) {
+            Icon(
+                imageVector = Icons.Default.VisibilityOff,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(CoreR.string.hide),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SwitchModeDialog(
+    toSuList: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    MagiskDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(imageVector = Icons.Default.Warning, contentDescription = null) },
+        title = stringResource(CoreR.string.su_switch_mode_title),
+        confirmText = stringResource(CoreR.string.su_confirm),
+        onConfirm = onConfirm,
+        dismissText = stringResource(android.R.string.cancel),
+        onDismiss = onDismiss,
+    ) {
+        Text(
+            text = stringResource(
+                if (toSuList) CoreR.string.su_switch_to_sulist_msg
+                else CoreR.string.su_switch_to_denylist_msg
+            )
+        )
     }
 }
 

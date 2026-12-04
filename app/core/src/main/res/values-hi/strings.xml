@@ -22,7 +22,6 @@
 
     <string name="home_notice_content">मैजिस्क केवल आधिकारिक गिटहब पृष्ठ पेज से डाउनलोड करें। अज्ञात स्रोतों से फ़ाइलें दुर्भावनापूर्ण हो सकती हैं!</string>
     <string name="home_support_title">हमें सहयोग दीजिये</string>
-    <string name="home_follow_title">अनुसरण करें</string>
     <string name="home_item_source">स्रोत</string>
     <string name="home_support_content">मैजिस्क है, और हमेशा मुफ्त और ओपन-सोर्स रहेगा। हालाँकि आप एक छोटा सा दान भेजकर हमारी मदद कर सकते है।</string>
     <string name="home_installed_version">इंस्टॉल्ड</string>

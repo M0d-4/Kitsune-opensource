@@ -55,7 +55,7 @@ where
     }
 }
 
-#[derive(Copy, Clone, Default)]
+#[derive(Default)]
 pub struct DbSettings {
     pub multiuser_mode: MultiuserMode,
     pub mnt_ns: MntNsMode,
@@ -66,7 +66,7 @@ pub struct DbSettings {
 }
 
 #[repr(i32)]
-#[derive(Copy, Clone, Default, FromPrimitive)]
+#[derive(Default, FromPrimitive)]
 pub enum MultiuserMode {
     #[default]
     OwnerOnly,

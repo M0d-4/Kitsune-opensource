@@ -23,7 +23,7 @@
     <string name="reinstall">Reinstall</string>
     <string name="home_notice_content">Download Kitsune Mask ONLY from its official source. Files from unknown sources can be malicious!</string>
     <string name="home_support_title">Support Us</string>
-    <string name="home_follow_title">Follow Us</string>
+    <string name="home_follow_title">Follow Me</string>
     <string name="home_item_source">Source</string>
     <string name="home_support_content">Kitsune Mask is, and always will be, free and open source. However, you can show us that you care by making a donation.</string>
     <string name="home_installed_version">Installed</string>
@@ -64,10 +64,20 @@ Continue?"</string>
     <string name="flash_screen_title">Installation</string>
 
     <!--Superuser-->
+    <string name="su_request_title">Superuser request</string>
+    <string name="touch_filtered_warning">Because an app is obscuring a Superuser request, Magisk can\'t verify your response.</string>
     <string name="deny">Deny</string>
+    <string name="prompt">Prompt</string>
     <string name="restrict">Restrict</string>
     <string name="grant">Grant</string>
     <string name="superuser_grant">Grant Superuser</string>
+    <string name="su_warning">Grants full access to your device.\nDeny if you\'re not sure!</string>
+    <string name="forever">Forever</string>
+    <string name="once">Once</string>
+    <string name="tenmin">10 mins</string>
+    <string name="twentymin">20 mins</string>
+    <string name="thirtymin">30 mins</string>
+    <string name="sixtymin">60 mins</string>
     <string name="su_allow_toast">%1$s was granted Superuser rights</string>
     <string name="su_legacy_cmd">Warning: Unsupported command line detected</string>
     <string name="su_deny_toast">%1$s was denied Superuser rights</string>
@@ -168,7 +178,24 @@ Continue?"</string>
     <string name="settings_app_name_hint">New name</string>
     <string name="settings_app_name_helper">App will be repackaged with this name</string>
     <string name="settings_app_name_error">Invalid format</string>
+    <string name="settings_su_app_adb">Apps and ADB</string>
+    <string name="settings_su_app">Apps only</string>
+    <string name="settings_su_adb">ADB only</string>
+    <string name="settings_su_disable">Disabled</string>
+    <string name="settings_su_request_10">10 seconds</string>
+    <string name="settings_su_request_15">15 seconds</string>
+    <string name="settings_su_request_20">20 seconds</string>
+    <string name="settings_su_request_30">30 seconds</string>
+    <string name="settings_su_request_45">45 seconds</string>
+    <string name="settings_su_request_60">60 seconds</string>
+    <string name="superuser_access">Superuser access</string>
+    <string name="auto_response">Automatic response</string>
+    <string name="request_timeout">Request timeout</string>
     <string name="superuser_notification">Superuser notification</string>
+    <string name="settings_su_reauth_title">Reauthenticate after upgrade</string>
+    <string name="settings_su_reauth_summary">Ask for Superuser permissions again after upgrading apps</string>
+    <string name="settings_su_tapjack_title">Tapjacking protection</string>
+    <string name="settings_su_tapjack_summary">The Superuser prompt dialog won\'t respond to input while obscured by any other window or overlay</string>
     <string name="settings_su_auth_title">User authentication</string>
     <string name="settings_su_auth_summary">Ask for user authentication during Superuser requests</string>
     <string name="settings_su_auth_insecure">No authentication method is configured on the device</string>
@@ -257,4 +284,5 @@ Continue?"</string>
     <string name="reboot_apply_change">Reboot to apply changes</string>
     <string name="running_exit_title">Execution in progress</string>
     <string name="running_exit_msg">Are you sure you want to exit? The running operation may not complete.</string>
+    <string name="restore_app_confirmation">This will restore the hidden app back to the original app. Do you really want to do this?</string>
 </resources>

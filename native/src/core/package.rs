@@ -1,11 +1,11 @@
 use crate::consts::{APP_DATA_DIR, APP_PACKAGE_NAME, MAGISK_VER_CODE, TRUSTED_CERT};
-use crate::daemon::{AID_APP_END, AID_APP_START, AID_USER_OFFSET, MagiskD, to_app_id};
+use crate::daemon::{AID_APP_END, AID_APP_START, MagiskD, to_app_id};
 use crate::ffi::{DbEntryKey, uninstall_pkg};
 use base::WalkResult::{Abort, Continue, Skip};
 use base::const_format::concatcp;
 use base::{
     BufReadExt, Directory, FsPathBuilder, LoggedResult, ReadExt, ResultExt, Utf8CStrBuf,
-    Utf8CString, cstr, error, fd_get_attr, pre_order_walk, warn,
+    Utf8CString, cstr, error, pre_order_walk, warn,
 };
 use bit_set::BitSet;
 use nix::fcntl::OFlag;
@@ -13,7 +13,6 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::io;
 use std::io::{Cursor, Read, Seek, SeekFrom};
-use std::os::fd::AsRawFd;
 use std::time::Duration;
 
 const EOCD_MAGIC: u32 = 0x06054B50;
@@ -257,7 +256,6 @@ impl TrackedFile {
 /// - The stub APK is signed with a randomly generated key, so it is trust on
 ///   first use: once seen, its certificate has to stay the same.
 pub struct ManagerInfo {
-    repackaged_app_id: i32,
     repackaged_pkg: String,
     repackaged_cert: Vec<u8>,
     tracked_files: BTreeMap<i32, TrackedFile>,
@@ -266,7 +264,6 @@ pub struct ManagerInfo {
 impl Default for ManagerInfo {
     fn default() -> Self {
         ManagerInfo {
-            repackaged_app_id: -1,
             repackaged_pkg: String::new(),
             repackaged_cert: Vec::new(),
             tracked_files: BTreeMap::new(),
@@ -275,41 +272,6 @@ impl Default for ManagerInfo {
 }
 
 impl ManagerInfo {
-    fn check_dyn(&mut self, user: i32, pkg: &str) -> Status {
-        let apk = cstr::buf::default()
-            .join_path(APP_DATA_DIR)
-            .join_path_fmt(user)
-            .join_path(pkg)
-            .join_path("dyn")
-            .join_path("current.apk");
-        let uid: i32;
-        let cert = match apk.open(OFlag::O_RDONLY | OFlag::O_CLOEXEC) {
-            Ok(mut fd) => {
-                uid = fd_get_attr(fd.as_raw_fd())
-                    .map(|attr| attr.st.st_uid as i32)
-                    .unwrap_or(-1);
-                read_certificate(&mut fd, MAGISK_VER_CODE)
-            }
-            Err(_) => {
-                warn!("pkg: no dyn APK, ignore");
-                return Status::NotInstalled;
-            }
-        };
-
-        if !is_trusted_cert(&cert) {
-            error!("pkg: dyn APK signature mismatch: {}", apk);
-            #[cfg(all(feature = "check-signature", not(debug_assertions)))]
-            {
-                return Status::CertMismatch;
-            }
-        }
-
-        self.repackaged_app_id = to_app_id(uid);
-        self.tracked_files
-            .insert(user, TrackedFile::new(apk.to_owned()));
-        Status::Installed
-    }
-
     fn check_stub(&mut self, user: i32, pkg: &str) -> Status {
         let Ok(apk) = find_apk_path(pkg) else {
             return Status::NotInstalled;
@@ -378,26 +340,16 @@ impl ManagerInfo {
             })
         });
 
-        if let Some((is_packages_xml, is_dyn)) = tracked {
+        if let Some((is_packages_xml, _)) = tracked {
             // no APK
             if is_packages_xml {
                 return Self::none();
             }
-            // dyn APK is still the same
-            if is_dyn {
-                return (
-                    user * AID_USER_OFFSET + self.repackaged_app_id,
-                    self.repackaged_pkg.clone(),
-                );
-            }
-            // stub APK is still the same
+            // hidden APK is still the same
             if !self.repackaged_pkg.is_empty() {
                 let pkg = self.repackaged_pkg.clone();
-                return if matches!(self.check_dyn(user, &pkg), Status::Installed) {
-                    (user * AID_USER_OFFSET + self.repackaged_app_id, pkg)
-                } else {
-                    Self::none()
-                };
+                let uid = get_package_uid(user, &pkg);
+                return if uid < 0 { Self::none() } else { (uid, pkg) };
             }
             // orig APK is still the same
             let uid = get_package_uid(user, APP_PACKAGE_NAME);
@@ -411,14 +363,8 @@ impl ManagerInfo {
         if !db_pkg.is_empty() {
             match self.check_stub(user, &db_pkg) {
                 Status::Installed => {
-                    return if matches!(self.check_dyn(user, &db_pkg), Status::Installed) {
-                        (
-                            user * AID_USER_OFFSET + self.repackaged_app_id,
-                            self.repackaged_pkg.clone(),
-                        )
-                    } else {
-                        Self::none()
-                    };
+                    let uid = get_package_uid(user, &db_pkg);
+                    return if uid < 0 { Self::none() } else { (uid, db_pkg) };
                 }
                 Status::NotInstalled | Status::CertMismatch => {
                     daemon.rm_db_string(DbEntryKey::SuManager).ok();
@@ -439,6 +385,7 @@ impl ManagerInfo {
         }
 
         // If we cannot find any manager, track packages.xml for new package installs
+        warn!("pkg: no manager app found for user {}", user);
         self.tracked_files
             .insert(user, TrackedFile::new(PACKAGES_XML.into()));
         Self::none()

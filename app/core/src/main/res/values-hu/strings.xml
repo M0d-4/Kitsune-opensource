@@ -22,7 +22,6 @@
 
     <string name="home_notice_content">A Kitsune Mask-et CSAK a hivatalos GitHub oldalról töltsd le. Az ismeretlen forrásból származó fájlok rosszindulatúak lehetnek!</string>
     <string name="home_support_title">Támogass minket</string>
-    <string name="home_follow_title">Kövess minket</string>
     <string name="home_item_source">Forrás</string>
     <string name="home_support_content">A Kitsune Mask ingyenes, nyílt forráskódú és mindig az is marad. Adományoddal azonban jelezheted, hogy törődsz vele.</string>
     <string name="home_installed_version">Telepítve</string>

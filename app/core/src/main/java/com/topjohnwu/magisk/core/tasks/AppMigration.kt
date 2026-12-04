@@ -7,11 +7,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
-import com.topjohnwu.magisk.StubApk
 import com.topjohnwu.magisk.core.AppApkPath
 import com.topjohnwu.magisk.core.BuildConfig.APP_PACKAGE_NAME
 import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.Const
+import com.topjohnwu.magisk.core.isRunningAsStub
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.ktx.await
 import com.topjohnwu.magisk.core.ktx.toast
@@ -37,6 +37,10 @@ object AppMigration {
     private const val ALPHADOTS = "$ALPHA....."
     private const val ANDROID_MANIFEST = "AndroidManifest.xml"
     private const val TEST_PKG_NAME = "$APP_PACKAGE_NAME.test"
+
+    // Root-owned copy of the original (unpatched, original-signed) APK, needed to restore the
+    // app and to re-hide it under another name after the original has been replaced.
+    private const val ORIGINAL_APK = "/data/adb/magisk/kitsune_original.apk"
 
     // Some arbitrary limit
     const val MAX_LABEL_LENGTH = 32
@@ -126,7 +130,8 @@ object AppMigration {
     ): Boolean {
         val pm = context.packageManager
         val info = pm.getPackageArchiveInfo(apk.path, 0)?.applicationInfo ?: return false
-        val origLabel = info.nonLocalizedLabel.toString()
+        val origLabel = info.nonLocalizedLabel?.toString()
+        val fromPkg = if (isRunningAsStub) context.packageName else APP_PACKAGE_NAME
         try {
             JarMap.open(apk, true).use { jar ->
                 val je = jar.getJarEntry(ANDROID_MANIFEST)
@@ -134,9 +139,9 @@ object AppMigration {
                 val generator = classNameGenerator()
                 val p = xml.patchStrings {
                     when {
-                        it.contains(APP_PACKAGE_NAME) -> it.replace(APP_PACKAGE_NAME, pkg)
+                        it.contains(fromPkg) -> it.replace(fromPkg, pkg)
                         it.contains(PLACEHOLDER) -> generator.next()
-                        it == origLabel -> label.toString()
+                        origLabel != null && it == origLabel -> label.toString()
                         else -> it
                     }
                 }
@@ -193,14 +198,23 @@ object AppMigration {
         }
     }
 
-    suspend fun patchAndHide(context: Context, label: String, pkg: String? = null): Boolean {
-        val stub = File(context.cacheDir, "stub.apk")
-        try {
-            context.assets.open("stub.apk").writeTo(stub)
-        } catch (e: IOException) {
-            Timber.e(e)
-            return false
+    /** The original APK: the running one, or the root stash when running as the hidden app. */
+    private suspend fun obtainOriginal(context: Context): File? = withContext(Dispatchers.IO) {
+        if (!isRunningAsStub) {
+            val src = File(context.applicationInfo.sourceDir)
+            // Keep a root-owned copy for restoring later
+            Shell.cmd("cp -f ${src.path} $ORIGINAL_APK && chmod 600 $ORIGINAL_APK").exec()
+            return@withContext src
         }
+        val dest = File(context.cacheDir, "original.apk")
+        val ok = Shell.cmd(
+            "[ -f $ORIGINAL_APK ] && cp -f $ORIGINAL_APK ${dest.path} && chmod 666 ${dest.path}"
+        ).exec().isSuccess
+        if (ok) dest else null
+    }
+
+    suspend fun patchAndHide(context: Context, label: String, pkg: String? = null): Boolean {
+        val original = obtainOriginal(context) ?: return false
 
         // Generate a new random signature and package name if needed
         val pkg = pkg ?: genPackageName()
@@ -221,13 +235,15 @@ object AppMigration {
 
         val repack = File(context.cacheDir, "patched.apk")
         repack.outputStream().use {
-            if (!patch(context, stub, it, pkg, label))
+            if (!patch(context, original, it, pkg, label))
                 return false
         }
 
         // Install and auto launch app
         val cmd = "adb_pm_install $repack $pkg"
-        if (Shell.cmd(cmd).exec().isSuccess) {
+        val installed = Shell.cmd(cmd).exec().isSuccess
+        repack.delete()
+        if (installed) {
             Config.suManager = pkg
             Shell.cmd("touch $AppApkPath").exec()
             launchApp(context, pkg)
@@ -255,8 +271,7 @@ object AppMigration {
     }
 
     suspend fun restoreApp(context: Context): Boolean {
-        val apk = StubApk.current(context)
-        val cmd = "adb_pm_install $apk $APP_PACKAGE_NAME"
+        val cmd = "[ -f $ORIGINAL_APK ] && adb_pm_install $ORIGINAL_APK $APP_PACKAGE_NAME"
         if (Shell.cmd(cmd).await().isSuccess) {
             Config.suManager = ""
             Shell.cmd("touch $AppApkPath").exec()

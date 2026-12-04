@@ -22,7 +22,6 @@
 
     <string name="home_notice_content">Pobieraj Kitsune Mask tylko z oficjalnej strony GitHub. Pliki z nieznanych źródeł mogą być szkodliwe!</string>
     <string name="home_support_title">Wesprzyj nas</string>
-    <string name="home_follow_title">Śledź nas</string>
     <string name="home_item_source">Źródło</string>
     <string name="home_support_content">Kitsune Mask jest i zawsze będzie darmowy i otwarty. Niemniej możesz nam pokazać, że Ci zależy, wysyłając drobną darowiznę.</string>
     <string name="home_installed_version">Zainstalowany</string>

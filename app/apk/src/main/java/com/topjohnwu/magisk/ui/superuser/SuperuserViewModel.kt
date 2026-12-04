@@ -15,6 +15,7 @@ import com.topjohnwu.magisk.core.data.magiskdb.PolicyDao
 import com.topjohnwu.magisk.core.ktx.getLabel
 import com.topjohnwu.magisk.core.model.su.SuPolicy
 import com.topjohnwu.magisk.core.su.SuEvents
+import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +48,23 @@ data class PolicyItem(
 class SuperuserViewModel(
     private val db: PolicyDao
 ) : AsyncLoadViewModel() {
+    // Root visibility mode: false = DenyList, true = SuList
+    private val _suListEnabled = MutableStateFlow(Config.sulist)
+    val suListEnabled: StateFlow<Boolean> = _suListEnabled.asStateFlow()
+
+    fun setSuListMode(enabled: Boolean) {
+        _suListEnabled.value = enabled
+        val cmd = if (enabled) "enable" else "disable"
+        Shell.cmd("magisk --denylist sulist $cmd").submit { result ->
+            if (result.isSuccess) {
+                Config.sulist = enabled
+                if (enabled) Config.denyList = true
+            } else {
+                _suListEnabled.value = !enabled
+            }
+        }
+    }
+
 
     // Serializes database access so writes land in the same order as the UI changes,
     // and reloads never interleave with them
