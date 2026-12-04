@@ -20,7 +20,6 @@
     <string name="home_app_title">Застосунок</string>    <string name="reinstall">Перевстановити</string>
     <string name="home_notice_content">Завантажуйте Kitsune Mask ЛИШЕ з офіційної сторінки на GitHub. Файли з невідомих джерел можуть містити шкідливий функціонал!</string>
     <string name="home_support_title">Підтримати нас</string>
-    <string name="home_follow_title">Слідкуйте за нами</string>
     <string name="home_item_source">Джерело</string>
     <string name="home_support_content">Kitsune Mask є, і завжди буде безкоштовним та з відкритим кодом. Однак, якщо вам не байдуже, можете зробити невеличке пожертвування.</string>    <string name="home_installed_version">Встановлено</string>
     <string name="home_latest_version">Найновіша</string>

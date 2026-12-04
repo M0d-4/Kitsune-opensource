@@ -59,10 +59,7 @@ data class Release(
     @param:Json(name = "created_at") val createdTime: Instant,
 ) {
     val versionCode: Int get() {
-        return if (tag[0] == 'v') {
-            (tag.drop(1).toFloat() * 1000).toInt()
-        } else {
-            tag.drop(7).toInt()
-        }
+        val numeric = tag.removePrefix("v").toFloatOrNull()
+        return if (numeric != null) (numeric * 1000).toInt() else -1
     }
 }

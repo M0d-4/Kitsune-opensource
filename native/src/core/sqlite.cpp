@@ -302,6 +302,11 @@ sqlite3 *open_and_init_db() {
         upgrade = true;
     }
 
+    // The strings table stores the hidden app package (key "requester"). Databases created by
+    // builds that dropped it (schema 13) would otherwise never get it back, which silently breaks
+    // app hiding, so make sure it always exists.
+    sql_chk_log(create_strings);
+
     // The SuList table is independent of the schema version (IF NOT EXISTS), so databases
     // shared with other builds never get their user_version bumped because of it
     sql_chk_log(sql_exec_impl, db.get(),

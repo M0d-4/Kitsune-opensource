@@ -1,7 +1,6 @@
 package com.topjohnwu.magisk.core.download
 
 import android.net.Uri
-import com.topjohnwu.magisk.StubApk
 import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.isRunningAsStub
 import com.topjohnwu.magisk.core.ktx.cachedFile
@@ -33,33 +32,20 @@ class DownloadProcessor(notifier: DownloadNotifier) : DownloadNotifier by notifi
         val external = subject.file.outputStream()
 
         if (isRunningAsStub) {
-            val updateApk = StubApk.update(context)
+            // The hidden app is a re-signed copy: patch the downloaded APK with the same package
+            // name, label and key so that it installs as an update of the hidden app.
+            val apk = context.cachedFile("update.apk")
             try {
-                // Download full APK to stub update path
-                stream.copyAndClose(TeeOutputStream(external, updateApk.outputStream()))
-
-                // Also upgrade stub
+                stream.copyAndClose(TeeOutputStream(external, apk.outputStream()))
                 notifyUpdate(subject.notifyId) {
                     it.setProgress(0, 0, true)
                         .setContentTitle(context.getString(R.string.hide_app_title))
                         .setContentText("")
                 }
-
-                // Extract stub
-                val apk = context.cachedFile("stub.apk")
-                ZipFile.Builder().setFile(updateApk).get().use { zf ->
-                    apk.delete()
-                    zf.getInputStream(zf.getEntry("assets/stub.apk")).writeTo(apk)
-                }
-
-                // Patch and install
                 subject.intent = AppMigration.upgradeStub(context, apk)
                     ?: throw IOException("HideAPK patch error")
+            } finally {
                 apk.delete()
-            } catch (e: Exception) {
-                // If any error occurred, do not let stub load the new APK
-                updateApk.delete()
-                throw e
             }
         } else {
             val session = APKInstall.startSession(context)

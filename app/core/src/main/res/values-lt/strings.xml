@@ -22,7 +22,6 @@
 
     <string name="home_notice_content">Kitsune Mask siųskites TIK iš oficialiojo GitHub puslapio. Failai iš nežinomų šaltinių gali būti kenkėjiški!</string>
     <string name="home_support_title">Palaikykite mus</string>
-    <string name="home_follow_title">Sekite mus</string>
     <string name="home_item_source">Pirminis kodas</string>
     <string name="home_support_content">Kitsune Mask yra ir visada bus nemokamas, atvirojo kodo. Tačiau galite paaukoti pinigų, jei norite parodyti, kad jums rūpi.</string>
     <string name="home_installed_version">Įdiegta versija</string>

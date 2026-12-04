@@ -47,6 +47,14 @@ interface GithubApiServices {
         @Query("page") page: Int = 1,
     ): Response<MutableList<Release>>
 
+    @GET("/repos/{owner}/{repo}/releases/tags/{tag}")
+    @Headers("Accept: application/vnd.github+json")
+    suspend fun fetchReleaseByTag(
+        @Path("tag") tag: String,
+        @Path("owner") owner: String = "M0d-4",
+        @Path("repo") repo: String = "Kitsune-opensource",
+    ): Release
+
     @GET("/repos/{owner}/{repo}/releases/latest")
     @Headers("Accept: application/vnd.github+json")
     suspend fun fetchLatestRelease(

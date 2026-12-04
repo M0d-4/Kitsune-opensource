@@ -54,4 +54,18 @@
     <string name="applist_whitelist_title">Whitelist</string>
     <string name="applist_stage_failed">Could not stage the app-list hiding payload (root required)</string>
     <string name="applist_hide_desc">Hide chosen apps from the package queries of other apps</string>
+    <string name="update_channel_release">Release</string>
+    <string name="update_channel_beta">Beta</string>
+    <string name="update_channel_nightly">Nightly</string>
+    <string name="su_wants_root">wants root access</string>
+    <string name="su_request_desc">Granting root access allows this app to modify your system</string>
+    <string name="su_chip_once">Once</string>
+    <string name="su_chip_10min">10 min</string>
+    <string name="su_chip_1hour">1 hour</string>
+    <string name="su_chip_always">Always</string>
+    <string name="su_root_permissions">Root Permissions</string>
+    <string name="su_switch_mode_title">Switch Mode?</string>
+    <string name="su_switch_to_denylist_msg">Switching to DenyList will clear the SuList after reboot. Apps not in the DenyList will be able to see root.\n\nA reboot is required.</string>
+    <string name="su_switch_to_sulist_msg">Switching to SuList means only apps in the SuList will be able to see root after reboot.\n\nA reboot is required.</string>
+    <string name="su_confirm">Confirm</string>
 </resources>

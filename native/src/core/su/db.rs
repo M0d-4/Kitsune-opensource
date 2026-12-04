@@ -8,15 +8,24 @@ use base::ResultExt;
 
 impl Default for SuPolicy {
     fn default() -> Self {
-        SuPolicy::Deny
+        SuPolicy::Query
     }
 }
 
-#[derive(Copy, Clone, Default)]
 pub struct RootSettings {
     pub policy: SuPolicy,
     pub log: bool,
     pub notify: bool,
+}
+
+impl Default for RootSettings {
+    fn default() -> Self {
+        RootSettings {
+            policy: SuPolicy::Query,
+            log: true,
+            notify: true,
+        }
+    }
 }
 
 impl SqlTable for RootSettings {

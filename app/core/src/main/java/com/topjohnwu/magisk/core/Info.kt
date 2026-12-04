@@ -3,7 +3,7 @@ package com.topjohnwu.magisk.core
 import android.app.KeyguardManager
 import android.os.Build
 import androidx.lifecycle.MutableLiveData
-import com.topjohnwu.magisk.StubApk
+import com.topjohnwu.magisk.core.ktx.await
 import com.topjohnwu.magisk.core.ktx.getProperty
 import com.topjohnwu.magisk.core.model.UpdateInfo
 import com.topjohnwu.magisk.core.repository.NetworkService
@@ -13,11 +13,7 @@ import com.topjohnwu.superuser.ShellUtils.fastCmd
 import com.topjohnwu.superuser.ShellUtils.fastCmdResult
 import kotlinx.coroutines.Runnable
 
-val isRunningAsStub get() = Info.stub != null
-
 object Info {
-
-    var stub: StubApk.Data? = null
 
     private val EMPTY_UPDATE = UpdateInfo()
     var update = EMPTY_UPDATE
@@ -50,6 +46,20 @@ object Info {
     var isVendorBoot = false
         private set
     @JvmField val isZygiskEnabled = System.getenv("ZYGISK_ENABLED") == "1"
+
+    // Zygisk can also be provided by a module instead of Magisk's built-in implementation
+    private val externalZygiskIds = listOf("zygisksu", "rezygisk", "zygisk_next", "neozygisk")
+    @Volatile var isExternalZygiskActive = false
+        private set
+    val isZygiskAvailable get() = isZygiskEnabled || isExternalZygiskActive
+
+    suspend fun refreshExternalZygisk() {
+        if (!isRooted) return
+        val ids = externalZygiskIds.joinToString(" ")
+        val cmd = "for m in $ids; do d=/data/adb/modules/${'$'}m; " +
+            "[ -d ${'$'}d ] && [ ! -f ${'$'}d/disable ] && [ ! -f ${'$'}d/remove ] && echo ${'$'}m; done"
+        isExternalZygiskActive = Shell.cmd(cmd).await().out.any { it.isNotBlank() }
+    }
     @JvmStatic val isFDE get() = crypto == "block"
     @JvmStatic var ramdisk = false
         private set

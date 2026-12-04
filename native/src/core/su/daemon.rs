@@ -1,3 +1,4 @@
+use super::connect::SuAppContext;
 use super::db::RootSettings;
 use crate::daemon::{AID_APP_START, AID_ROOT, MagiskD, to_app_id, to_user_id};
 use crate::db::{DbSettings, MultiuserMode};
@@ -11,6 +12,7 @@ use std::time::{Duration, Instant};
 
 #[allow(unused_imports)]
 use std::os::fd::AsRawFd;
+use std::sync::nonpoison::Mutex;
 
 impl Default for SuRequest {
     fn default() -> Self {
@@ -26,13 +28,17 @@ impl Default for SuRequest {
     }
 }
 
-#[derive(Clone)]
 pub struct SuInfo {
     pub(super) uid: i32,
     pub(super) eval_uid: i32,
     pub(super) mgr_pkg: String,
-    pub(super) settings: RootSettings,
+    pub(super) mgr_uid: i32,
     cfg: DbSettings,
+    access: Mutex<AccessInfo>,
+}
+
+struct AccessInfo {
+    settings: RootSettings,
     timestamp: Instant,
 }
 
@@ -41,9 +47,18 @@ impl Default for SuInfo {
         SuInfo {
             uid: -1,
             eval_uid: -1,
-            mgr_pkg: Default::default(),
-            settings: Default::default(),
             cfg: Default::default(),
+            mgr_pkg: Default::default(),
+            mgr_uid: -1,
+            access: Default::default(),
+        }
+    }
+}
+
+impl Default for AccessInfo {
+    fn default() -> Self {
+        AccessInfo {
+            settings: Default::default(),
             timestamp: Instant::now(),
         }
     }
@@ -51,21 +66,37 @@ impl Default for SuInfo {
 
 impl SuInfo {
     fn allow(uid: i32) -> SuInfo {
-        let settings = RootSettings {
+        let access = RootSettings {
             policy: SuPolicy::Allow,
-            ..Default::default()
+            log: false,
+            notify: false,
         };
         SuInfo {
             uid,
-            settings,
+            access: Mutex::new(AccessInfo::new(access)),
             ..Default::default()
         }
     }
 
     fn deny(uid: i32) -> SuInfo {
+        let access = RootSettings {
+            policy: SuPolicy::Deny,
+            log: false,
+            notify: false,
+        };
         SuInfo {
             uid,
+            access: Mutex::new(AccessInfo::new(access)),
             ..Default::default()
+        }
+    }
+}
+
+impl AccessInfo {
+    fn new(settings: RootSettings) -> AccessInfo {
+        AccessInfo {
+            settings,
+            timestamp: Instant::now(),
         }
     }
 
@@ -73,11 +104,8 @@ impl SuInfo {
         self.timestamp.elapsed() < Duration::from_secs(3)
     }
 
-    fn refresh(&self) -> SuInfo {
-        SuInfo {
-            timestamp: Instant::now(),
-            ..self.clone()
-        }
+    fn refresh(&mut self) {
+        self.timestamp = Instant::now();
     }
 }
 
@@ -100,14 +128,27 @@ impl MagiskD {
         };
 
         let info = self.get_su_info(cred.uid as i32);
+        {
+            let mut access = info.access.lock();
 
-        // Talk to su manager
-        self.notify_app(&cred, &info, &req);
+            // Talk to su manager
+            let mut app = SuAppContext {
+                cred,
+                request: &req,
+                info: &info,
+                settings: &mut access.settings,
+                sdk_int: self.sdk_int(),
+            };
+            app.connect_app();
 
-        match info.settings.policy {
-            SuPolicy::Restrict => req.drop_cap = true,
-            SuPolicy::Allow => {}
-            _ => {
+            // Before unlocking, refresh the timestamp
+            access.refresh();
+
+            if access.settings.policy == SuPolicy::Restrict {
+                req.drop_cap = true;
+            }
+
+            if access.settings.policy == SuPolicy::Deny {
                 warn!("su: request rejected ({})", info.uid);
                 client.write_pod(&SuPolicy::Deny.repr).ok();
                 return;
@@ -159,10 +200,8 @@ impl MagiskD {
         }
 
         let cached = self.cached_su_info.load();
-        if cached.uid == uid && cached.is_fresh() {
-            let info = Arc::new(cached.refresh());
-            self.cached_su_info.store(info.clone());
-            return info;
+        if cached.uid == uid && cached.access.lock().is_fresh() {
+            return cached;
         }
 
         let info = self.build_su_info(uid);
@@ -176,7 +215,7 @@ impl MagiskD {
             let cfg = self.get_db_settings()?;
 
             // Check multiuser settings
-            let mut eval_uid = match cfg.multiuser_mode {
+            let eval_uid = match cfg.multiuser_mode {
                 MultiuserMode::OwnerOnly => {
                     if to_user_id(uid) != 0 {
                         return Ok(Arc::new(SuInfo::deny(uid)));
@@ -186,28 +225,36 @@ impl MagiskD {
                 MultiuserMode::OwnerManaged => to_app_id(uid),
                 _ => uid,
             };
-            if to_app_id(eval_uid) < AID_APP_START {
-                eval_uid = to_app_id(eval_uid);
-            }
 
-            let mut settings = RootSettings::default();
-            self.get_root_settings(eval_uid, &mut settings)?;
+            // Other system uids are evaluated per app id
+            let eval_uid = if to_app_id(eval_uid) < AID_APP_START {
+                to_app_id(eval_uid)
+            } else {
+                eval_uid
+            };
 
-            let (mut mgr_uid, mut mgr_pkg) = self.get_manager(to_user_id(eval_uid));
-            if mgr_pkg.is_empty() && to_app_id(eval_uid) < AID_APP_START {
-                for user in self.get_users() {
-                    let (id, pkg) = self.get_manager(user);
-                    if !pkg.is_empty() {
-                        mgr_uid = id;
-                        mgr_pkg = pkg;
-                        break;
+            let mut access = RootSettings::default();
+            self.get_root_settings(eval_uid, &mut access)?;
+
+            // We need to talk to the manager, get the app info
+            let (mut mgr_uid, mut mgr_pkg) = (-1, String::new());
+            if access.policy == SuPolicy::Query || access.log || access.notify {
+                (mgr_uid, mgr_pkg) = self.get_manager(to_user_id(eval_uid));
+                if mgr_pkg.is_empty() && to_app_id(eval_uid) < AID_APP_START {
+                    for user in self.get_users() {
+                        let (id, pkg) = self.get_manager(user);
+                        if !pkg.is_empty() {
+                            mgr_uid = id;
+                            mgr_pkg = pkg;
+                            break;
+                        }
                     }
                 }
             }
 
             if mgr_uid < 0 {
-                settings.log = false;
-                settings.notify = false;
+                access.log = false;
+                access.notify = false;
             } else if to_app_id(uid) == to_app_id(mgr_uid) {
                 // If it's the manager, allow it silently
                 return Ok(Arc::new(SuInfo::allow(uid)));
@@ -224,14 +271,20 @@ impl MagiskD {
                 }
             }
 
+            // If still not determined, check if manager exists
+            if access.policy == SuPolicy::Query && mgr_uid < 0 {
+                warn!("su: uid=[{}] denied, manager app not found", uid);
+                return Ok(Arc::new(SuInfo::deny(uid)));
+            }
+
             // Finally, the SuInfo
             Ok(Arc::new(SuInfo {
                 uid,
                 eval_uid,
                 mgr_pkg,
-                settings,
+                mgr_uid,
                 cfg,
-                timestamp: Instant::now(),
+                access: Mutex::new(AccessInfo::new(access)),
             }))
         }();
 

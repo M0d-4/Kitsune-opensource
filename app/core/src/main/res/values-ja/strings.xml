@@ -22,7 +22,6 @@
 
     <string name="home_notice_content">Kitsune Mask は必ず公式の GitHub ページからダウンロードしてください。その他の提供元では悪意あるコードを含んでいる可能性があります!</string>
     <string name="home_support_title">サポートする</string>
-    <string name="home_follow_title">フォローする</string>
     <string name="home_item_source">ソース</string>
     <string name="home_support_content">Kitsune Mask はフリーでオープンソースです。寄付を送ると､ Kitsune Mask の開発を支援することができます。</string>
     <string name="home_installed_version">インストール済</string>

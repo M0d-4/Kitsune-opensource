@@ -3,8 +3,7 @@ package com.topjohnwu.magisk.core.repository
 import com.topjohnwu.magisk.core.BuildConfig
 import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.Config.Value.BETA_CHANNEL
-import com.topjohnwu.magisk.core.Config.Value.CUSTOM_CHANNEL
-import com.topjohnwu.magisk.core.Config.Value.DEBUG_CHANNEL
+import com.topjohnwu.magisk.core.Config.Value.NIGHTLY_CHANNEL
 import com.topjohnwu.magisk.core.Config.Value.DEFAULT_CHANNEL
 import com.topjohnwu.magisk.core.Config.Value.STABLE_CHANNEL
 import com.topjohnwu.magisk.core.Const
@@ -20,27 +19,20 @@ import retrofit2.HttpException
 import timber.log.Timber
 import java.io.IOException
 
+private const val BETA_TAG = "beta"
+private const val NIGHTLY_TAG = "nightly"
+
 class NetworkService(
     private val raw: RawUrl,
     private val api: GithubApiServices,
 ) {
     suspend fun fetchUpdate() = safe {
-        var info = when (Config.updateChannel) {
-            DEFAULT_CHANNEL -> if (BuildConfig.DEBUG) fetchDebugUpdate() else fetchStableUpdate()
-            STABLE_CHANNEL -> fetchStableUpdate()
-            BETA_CHANNEL -> fetchBetaUpdate()
-            DEBUG_CHANNEL -> fetchDebugUpdate()
-            CUSTOM_CHANNEL -> fetchCustomUpdate(Config.customChannelUrl)
-            else -> throw IllegalArgumentException()
+        when (Config.updateChannel) {
+            BETA_CHANNEL -> fetchRollingUpdate(BETA_TAG)
+            NIGHTLY_CHANNEL -> fetchRollingUpdate(NIGHTLY_TAG)
+            // DEFAULT / STABLE / anything unknown: the latest normal (non pre-release) release
+            else -> fetchStableUpdate()
         }
-        if (info.versionCode < Info.env.versionCode &&
-            Config.updateChannel == DEFAULT_CHANNEL &&
-            !BuildConfig.DEBUG
-        ) {
-            Config.updateChannel = BETA_CHANNEL
-            info = fetchBetaUpdate()
-        }
-        info
     }
 
     suspend fun fetchUpdate(version: Int) = safe {
@@ -104,20 +96,28 @@ class NetworkService(
         )
     }
 
-    // Version number: debug == beta >= stable
+    // The latest normal release (GitHub's "latest" never returns pre-releases)
+    private suspend fun fetchStableUpdate() = api.fetchLatestRelease().asRemoteInfo()
 
-    // Find the latest non-prerelease
-    private suspend fun fetchStableUpdate() = api.fetchLatestRelease().asInfo()
+    // "beta" (debug builds) and "nightly" (release builds) are single rolling pre-releases
+    // that are updated in place, so they are looked up by tag.
+    private suspend fun fetchRollingUpdate(tag: String) = api.fetchReleaseByTag(tag).asRemoteInfo()
 
-    // Find the latest release, regardless whether it's prerelease
-    private suspend fun fetchBetaUpdate() = findRelease { true }.asInfo()
-
-    private suspend fun fetchDebugUpdate() =
-        findRelease { true }.asInfo { it.name == "app-debug.apk" }
-
-    private suspend fun fetchCustomUpdate(url: String): UpdateInfo {
-        val info = raw.fetchUpdateJson(url).magisk
-        return info.let { it.copy(note = raw.fetchString(it.note)) }
+    // Releases do not carry a comparable version number (every build shares the same Android
+    // versionCode), so an update is offered whenever the published version differs from the
+    // installed one.
+    private fun Release.asRemoteInfo(): UpdateInfo {
+        val remoteVersion = Regex("Version: `([^`]+)`").find(body)?.groupValues?.get(1)
+            ?: tag.removePrefix("v")
+        val installedVersion = BuildConfig.APP_VERSION_NAME.removePrefix("v")
+        val isNewer = remoteVersion.removePrefix("v") != installedVersion
+        val apk = assets.firstOrNull { it.name.endsWith(".apk") }
+        return UpdateInfo(
+            version = remoteVersion,
+            versionCode = if (isNewer) BuildConfig.APP_VERSION_CODE + 1 else BuildConfig.APP_VERSION_CODE,
+            link = apk?.url.orEmpty(),
+            note = "## $name\n\n$body"
+        )
     }
 
     private inline fun <T> safe(factory: () -> T): T? {

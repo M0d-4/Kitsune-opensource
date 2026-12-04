@@ -21,7 +21,6 @@
     <string name="home_app_title">Апл.</string>    <string name="reinstall">Поново инсталирај</string>
     <string name="home_notice_content">Преузмите Kitsune Mask САМО са званичне GitHub странице. Фајлови из непознатих извора могу бити малициозни!</string>
     <string name="home_support_title">Подржите нас</string>
-    <string name="home_follow_title">Запратите нас</string>
     <string name="home_item_source">Извор</string>
     <string name="home_support_content">Kitsune Mask јесте и увек ће бити бесплатан и open source. Међутим, можете показати да вам је стало својом донацијом.</string>    <string name="home_installed_version">Инсталирано</string>
     <string name="home_latest_version">Најновије</string>

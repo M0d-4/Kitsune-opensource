@@ -15,6 +15,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -302,6 +309,7 @@ fun MagiskDialog(
     dismissButton: @Composable (() -> Unit)? = null,
     neutralButton: @Composable (() -> Unit)? = null,
     scrollable: Boolean = false,
+    icon: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Dialog(
@@ -323,11 +331,33 @@ fun MagiskDialog(
                 .widthIn(min = 280.dp, max = 560.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                title?.let {
+                icon?.let {
+                    // Round badge on top of the dialog, title is centred below it
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp)
+                            .padding(top = 24.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.errorContainer)
+                        ) {
+                            CompositionLocalProvider(
+                                LocalContentColor provides MaterialTheme.colorScheme.onErrorContainer
+                            ) { it() }
+                        }
+                    }
+                }
+                title?.let {
+                    Box(
+                        contentAlignment = if (icon != null) Alignment.Center else Alignment.TopStart,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, top = if (icon != null) 16.dp else 24.dp, bottom = 16.dp)
                     ) {
                         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                             ProvideTextStyle(MaterialTheme.typography.titleLarge) {
@@ -408,21 +438,35 @@ fun MagiskDialog(
     neutralText: String? = null,
     onNeutral: (() -> Unit)? = null,
     scrollable: Boolean = false,
+    icon: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     MagiskDialog(
         onDismissRequest = onDismissRequest,
+        icon = icon,
         title = if (!title.isNullOrEmpty()) {
-            { Text(text = title, style = MaterialTheme.typography.titleLarge) }
+            {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = if (icon != null) TextAlign.Center else TextAlign.Start,
+                )
+            }
         } else null,
         modifier = modifier,
         dismissOnClickOutside = dismissOnClickOutside,
         dismissOnBackPress = dismissOnBackPress,
         confirmButton = if (confirmText != null || onConfirm != null) {
             {
-                TextButton(
+                // Pill shaped primary action
+                Button(
                     onClick = { onConfirm?.invoke() },
                     enabled = confirmEnabled,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                 ) {
                     Text(
                         text = confirmText ?: stringResource(android.R.string.ok),

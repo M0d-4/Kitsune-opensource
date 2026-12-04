@@ -20,7 +20,6 @@
     <string name="home_app_title">Uygulama</string>    <string name="reinstall">Yeniden Kur</string>
     <string name="home_notice_content">"Kitsune Mask'i YALNIZCA resmi GitHub sayfasından indirin. Bilinmeyen kaynaklardan gelen dosyalar kötü amaçlı olabilir!"</string>
     <string name="home_support_title">Bize Destek Olun</string>
-    <string name="home_follow_title">Bizi Takip Edin</string>
     <string name="home_item_source">Kaynak</string>
     <string name="home_support_content">Kitsune Mask ücretsizdir, açık kaynaklıdır ve her zaman öyle kalacaktır. Ancak, bağış yaparak bize değer verdiğinizi gösterebilirsiniz.</string>    <string name="home_installed_version">Yüklü</string>
     <string name="home_latest_version">En Son</string>

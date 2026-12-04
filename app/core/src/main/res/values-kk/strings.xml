@@ -22,7 +22,6 @@
 
     <string name="home_notice_content">Kitsune Mask-ті ТЕК ресми GitHub репозиториінен жүктеп алыңыз. Басқа көзден алынған файлдар зиянды болуы мүмкін!</string>
     <string name="home_support_title">Бізді қолдау</string>
-    <string name="home_follow_title">Бізге жазылу</string>
     <string name="home_item_source">Бастапқы коды</string>
     <string name="home_support_content">Kitsune Mask жобасы тегін әрі еркін болып, болашақта да солай болып қала бермек. Қиын болмаса, бізді қаржылай қолдасаңыз болады.</string>
     <string name="home_installed_version">Орнатылған</string>

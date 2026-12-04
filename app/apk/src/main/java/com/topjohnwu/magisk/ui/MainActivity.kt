@@ -96,6 +96,21 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
     // A tab requested by a new intent while the activity is running (it's singleTask)
     private val tabRequest = MutableStateFlow<Int?>(null)
     internal val showInvalidState = MutableStateFlow(false)
+
+    internal fun handleInvalidStateInstall() {
+        extension.withPermission(REQUEST_INSTALL_PACKAGES) {
+            if (!it) {
+                toast(CoreR.string.install_unknown_denied, Toast.LENGTH_SHORT)
+                showInvalidState.value = true
+            } else {
+                lifecycleScope.launch {
+                    if (!AppMigration.restoreApp(this@MainActivity)) {
+                        toast(CoreR.string.failure, Toast.LENGTH_LONG)
+                    }
+                }
+            }
+        }
+    }
     internal val showUnsupported = MutableStateFlow<List<Pair<Int, Int>>>(emptyList())
     internal val showShortcutPrompt = MutableStateFlow(false)
 
@@ -427,25 +442,6 @@ class MainActivity : ComponentActivity(), SplashScreenHost {
             Const.Nav.MODULES -> Tab.MODULES.ordinal
             Const.Nav.SETTINGS -> Tab.SETTINGS.ordinal
             else -> null
-        }
-    }
-
-    override fun showInvalidStateMessage() {
-        showInvalidState.value = true
-    }
-
-    internal fun handleInvalidStateInstall() {
-        extension.withPermission(REQUEST_INSTALL_PACKAGES) {
-            if (!it) {
-                toast(CoreR.string.install_unknown_denied, Toast.LENGTH_SHORT)
-                showInvalidState.value = true
-            } else {
-                lifecycleScope.launch {
-                    if (!AppMigration.restoreApp(this@MainActivity)) {
-                        toast(CoreR.string.failure, Toast.LENGTH_LONG)
-                    }
-                }
-            }
         }
     }
 

@@ -20,7 +20,6 @@
     <string name="home_app_title">التطبيق</string>    <string name="reinstall">إعادة التثبيت</string>
     <string name="home_notice_content">قم بتحميل Kitsune Mask فقط من صفحة GitHub الرسمية. الملفات من مصادر مجهولة قد تكون ضارة!</string>
     <string name="home_support_title">دعمنا</string>
-    <string name="home_follow_title">تابعنا</string>
     <string name="home_item_source">المصدر</string>
     <string name="home_support_content">Kitsune Mask هو وسيبقى مجاني ومفتوح المصدر. ومع ذلك، يمكنك إظهار اهتمامك من خلال التبرع.</string>    <string name="home_installed_version">الإصدار المثبت</string>
     <string name="home_latest_version">الأحدث</string>

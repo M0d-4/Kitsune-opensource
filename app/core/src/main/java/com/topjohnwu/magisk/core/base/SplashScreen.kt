@@ -6,18 +6,13 @@ import androidx.activity.ComponentActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import com.topjohnwu.magisk.StubApk
 import com.topjohnwu.magisk.core.BuildConfig
 import com.topjohnwu.magisk.core.BuildConfig.APP_PACKAGE_NAME
 import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.JobService
-import com.topjohnwu.magisk.core.R
 import com.topjohnwu.magisk.core.di.ServiceLocator
-import com.topjohnwu.magisk.core.isRunningAsStub
-import com.topjohnwu.magisk.core.ktx.writeTo
-import com.topjohnwu.magisk.core.tasks.AppMigration
 import com.topjohnwu.magisk.core.utils.RootUtils
 import com.topjohnwu.magisk.view.Notifications
 import com.topjohnwu.magisk.view.Shortcuts
@@ -31,7 +26,6 @@ interface SplashScreenHost : IActivityExtension {
     val splashController: SplashController<*>
 
     fun onCreateUi(savedInstanceState: Bundle?)
-    fun showInvalidStateMessage()
 }
 
 class SplashController<T>(private val activity: T)
@@ -43,39 +37,23 @@ class SplashController<T>(private val activity: T)
 
     private var shouldCreateUiOnResume = false
 
-    fun preOnCreate() {
-        if (isRunningAsStub && !splashShown) {
-            // Manually apply splash theme for stub
-            activity.theme.applyStyle(R.style.StubSplashTheme, true)
-        }
-    }
+    fun preOnCreate() {}
 
     fun onCreate(savedInstanceState: Bundle?) {
-        if (!isRunningAsStub) {
-            val splashScreen = activity.installSplashScreen()
-            splashScreen.setKeepOnScreenCondition { !splashShown }
-        }
+        val splashScreen = activity.installSplashScreen()
+        splashScreen.setKeepOnScreenCondition { !splashShown }
 
         if (splashShown) {
             doCreateUi(savedInstanceState)
         } else {
             Shell.getShell(Shell.EXECUTOR) {
-                if (isRunningAsStub && !it.isRoot) {
-                    activity.showInvalidStateMessage()
-                    return@getShell
-                }
                 activity.initializeApp()
                 activity.runOnUiThread {
                     splashShown = true
-                    if (isRunningAsStub) {
-                        // Re-launch main activity without splash theme
-                        activity.relaunch()
+                    if (activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                        doCreateUi(savedInstanceState)
                     } else {
-                        if (activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                            doCreateUi(savedInstanceState)
-                        } else {
-                            shouldCreateUiOnResume = true
-                        }
+                        shouldCreateUiOnResume = true
                     }
                 }
             }
@@ -118,32 +96,9 @@ class SplashController<T>(private val activity: T)
         if (isPackageMigration) {
             runOnUiThread {
                 // Relaunch the process after package migration
-                StubApk.restartProcess(this)
-            }
-            return
-        }
-
-        // Validate stub APK
-        if (isRunningAsStub && (
-                // Version mismatch
-                Info.stub!!.version != BuildConfig.STUB_VERSION ||
-                // Not properly patched
-                intent.component!!.className.contains(AppMigration.PLACEHOLDER))
-        ) {
-            withPermission(REQUEST_INSTALL_PACKAGES) { granted ->
-                if (granted) {
-                    lifecycleScope.launch {
-                        val apk = File(cacheDir, "stub.apk")
-                        try {
-                            assets.open("stub.apk").writeTo(apk)
-                            AppMigration.upgradeStub(activity, apk)?.let {
-                                startActivity(it)
-                            }
-                        } catch (e: IOException) {
-                            Timber.e(e)
-                        }
-                    }
-                }
+                startActivity(android.content.Intent(intent))
+                finish()
+                android.os.Process.killProcess(android.os.Process.myPid())
             }
             return
         }

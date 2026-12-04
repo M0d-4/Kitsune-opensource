@@ -45,7 +45,7 @@ data class ModuleItem(
 
         showNotice = zygiskUnloaded ||
             (Info.isZygiskEnabled && isRiru) ||
-            (!Info.isZygiskEnabled && isZygisk)
+            (!Info.isZygiskAvailable && isZygisk)
         showAction = module.hasAction && !showNotice
         showWebUI = module.hasWebUI && !showNotice
         noticeText =
@@ -85,6 +85,7 @@ class ModuleViewModel : AsyncLoadViewModel() {
     }
 
     override suspend fun doLoadWork() {
+        Info.refreshExternalZygisk()
         // Keep showing the current list while refreshing: loading is only true until the first
         // load finishes, so a refresh doesn't swap the list for a spinner and lose its scroll
         val moduleLoaded = Info.env.isActive &&

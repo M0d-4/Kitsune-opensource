@@ -569,8 +569,20 @@ run_migrations() {
 copy_preinit_files() {
   local PREINITDIR=$MAGISKTMP/.magisk/preinit
   if [ ! -d $PREINITDIR ]; then
-    ui_print "- Unable to find preinit dir"
-    return 1
+    # Fall back to other known preinit locations before giving up
+    local d
+    for d in $MAGISKTMP/.magisk/mirror/preinit /data/unencrypted/magisk /cache/magisk \
+      /metadata/magisk /persist/magisk /mnt/vendor/persist/magisk; do
+      if [ -d $d ]; then
+        PREINITDIR=$d
+        break
+      fi
+    done
+  fi
+  if [ ! -d $PREINITDIR ]; then
+    # Not fatal: the rules still work after boot, they just can't be applied pre-init
+    log -t KitsuneMask -- "preinit dir not found, sepolicy.rule not copied" 2>/dev/null
+    return 0
   fi
 
   # Copy all enabled sepolicy.rule
