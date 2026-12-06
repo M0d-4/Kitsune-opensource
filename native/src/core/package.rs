@@ -2,7 +2,6 @@ use crate::consts::{APP_DATA_DIR, APP_PACKAGE_NAME, MAGISK_VER_CODE, TRUSTED_CER
 use crate::daemon::{AID_APP_END, AID_APP_START, MagiskD, to_app_id};
 use crate::ffi::{DbEntryKey, uninstall_pkg};
 use base::WalkResult::{Abort, Continue, Skip};
-use base::const_format::concatcp;
 use base::{
     BufReadExt, Directory, FsPathBuilder, LoggedResult, ReadExt, ResultExt, Utf8CStrBuf,
     Utf8CString, cstr, error, pre_order_walk, warn,
@@ -471,4 +470,3 @@ impl MagiskD {
         0
     }
 }
-
