@@ -261,11 +261,14 @@ impl SuAppContext<'_> {
     }
 
     fn app_log(&self) {
-        let command = if self.request.command.is_empty() {
-            &self.request.shell
-        } else {
-            &self.request.command
-        };
+        let mut command = self.request.command.join(" ");
+        // "su -c cmd args" without quoting is the legacy syntax, flag it in the log
+        if self.request.command.len() >= 4
+            && self.request.command[1] == "-c"
+            && !self.request.command[2].contains(' ')
+        {
+            command = format!("(Syntax Error) {}", command);
+        }
         let extras = [
             Extra {
                 key: "from.uid",
@@ -297,7 +300,7 @@ impl SuAppContext<'_> {
             },
             Extra {
                 key: "command",
-                value: Str(command),
+                value: Str(&command),
             },
             Extra {
                 key: "notify",
