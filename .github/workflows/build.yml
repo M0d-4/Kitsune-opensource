@@ -90,10 +90,33 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # Optional: full extra content of config.prop (see config.prop.sample), e.g. abiList=...
+          CONFIG_PROP: ${{ secrets.CONFIG_PROP }}
+          # Optional repository variables
+          ABI_LIST: ${{ vars.ABI_LIST }}
+          VERSION_CODE: ${{ vars.VERSION_CODE }}
           BUILD_TYPE: ${{ inputs.build_type }}
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
-          echo "version=$VERSION" > config.prop
+          # config.prop is generated from repository secrets/variables, it is never committed.
+          # Keys managed by this workflow are stripped from CONFIG_PROP so they cannot conflict.
+          : > config.prop
+          if [ -n "$CONFIG_PROP" ]; then
+            printf '%s\n' "$CONFIG_PROP" | grep -v -E '^[[:space:]]*(version|keyStore|keyStorePass|keyAlias|keyPass)[[:space:]]*=' >> config.prop || true
+          fi
+          echo "version=$VERSION" >> config.prop
+          if [ -n "$ABI_LIST" ]; then
+            echo "abiList=$ABI_LIST" >> config.prop
+          fi
+
+          # The Android versionCode lives in app/gradle.properties and overrides config.prop.
+          if [ -n "$VERSION_CODE" ]; then
+            case "$VERSION_CODE" in
+              ''|*[!0-9]*) echo "::error::Repository variable VERSION_CODE must be a number"; exit 1 ;;
+            esac
+            sed -i "s/^magisk.versionCode=.*/magisk.versionCode=$VERSION_CODE/" app/gradle.properties
+          fi
+          echo "Building version $VERSION (versionCode $(grep '^magisk.versionCode=' app/gradle.properties | cut -d= -f2))"
 
           missing=0
           for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do

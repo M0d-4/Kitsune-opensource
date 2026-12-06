@@ -298,6 +298,18 @@ fun LoadingDialog(
     }
 }
 
+/** Colour of the round badge shown above a dialog title. */
+enum class DialogTone { Info, Success, Warning, Danger }
+
+@Composable
+private fun DialogTone.badgeColors(): Pair<Color, Color> = when (this) {
+    DialogTone.Info ->
+        MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+    DialogTone.Success -> Color(0xFF2E7D32) to Color(0xFFE8F5E9)
+    DialogTone.Warning -> Color(0xFFF5B000) to Color(0xFF2B1D00)
+    DialogTone.Danger -> Color(0xFFB3261E) to Color(0xFFFFFFFF)
+}
+
 @Composable
 fun MagiskDialog(
     onDismissRequest: () -> Unit,
@@ -310,6 +322,7 @@ fun MagiskDialog(
     neutralButton: @Composable (() -> Unit)? = null,
     scrollable: Boolean = false,
     icon: @Composable (() -> Unit)? = null,
+    iconTone: DialogTone = DialogTone.Info,
     content: @Composable () -> Unit,
 ) {
     Dialog(
@@ -339,16 +352,15 @@ fun MagiskDialog(
                             .fillMaxWidth()
                             .padding(top = 24.dp)
                     ) {
+                        val (badgeBg, badgeFg) = iconTone.badgeColors()
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(56.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.errorContainer)
+                                .background(badgeBg)
                         ) {
-                            CompositionLocalProvider(
-                                LocalContentColor provides MaterialTheme.colorScheme.onErrorContainer
-                            ) { it() }
+                            CompositionLocalProvider(LocalContentColor provides badgeFg) { it() }
                         }
                     }
                 }
@@ -439,11 +451,13 @@ fun MagiskDialog(
     onNeutral: (() -> Unit)? = null,
     scrollable: Boolean = false,
     icon: @Composable (() -> Unit)? = null,
+    iconTone: DialogTone = DialogTone.Info,
     content: @Composable () -> Unit,
 ) {
     MagiskDialog(
         onDismissRequest = onDismissRequest,
         icon = icon,
+        iconTone = iconTone,
         title = if (!title.isNullOrEmpty()) {
             {
                 Text(

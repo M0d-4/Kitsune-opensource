@@ -1,5 +1,9 @@
 package com.topjohnwu.magisk.ui.install
 
+import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Update
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -188,47 +192,123 @@ fun InstallDialog(
                         MarkdownText(installUiState.notes)
                     }
 
-                    if (!installVm.skipOptions) {
-                        InstallOptionsSection()
+                    var method by rememberSaveable {
+                        mutableStateOf(
+                            if (installVm.isRooted) InstallViewModel.Method.DIRECT
+                            else InstallViewModel.Method.PATCH
+                        )
                     }
-
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(28.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         ),
                     ) {
-                        SettingsArrow(
-                            title = stringResource(CoreR.string.patch_image),
-                            onClick = {
-                                onDismiss()
-                                installVm.selectMethod(InstallViewModel.Method.PATCH)
-                            },
-                        )
-
-                        if (installVm.isRooted) {
-                            SettingsArrow(
-                                title = stringResource(CoreR.string.direct_install),
-                                onClick = {
-                                    onDismiss()
-                                    installVm.selectMethod(InstallViewModel.Method.DIRECT)
-                                    installVm.install()
-                                },
+                        Column(
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .selectableGroup(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = stringResource(CoreR.string.install_method_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                             )
-                        }
-
-                        if (!installVm.noSecondSlot) {
-                            SettingsArrow(
-                                title = stringResource(CoreR.string.install_inactive_slot),
-                                onClick = {
-                                    onDismiss()
-                                    installVm.selectMethod(InstallViewModel.Method.INACTIVE_SLOT)
-                                },
+                            if (installVm.isRooted) {
+                                MethodCard(
+                                    title = stringResource(CoreR.string.install_method_direct_title),
+                                    description = stringResource(CoreR.string.install_method_direct_desc),
+                                    icon = Icons.Default.SystemUpdate,
+                                    selected = method == InstallViewModel.Method.DIRECT,
+                                    onSelect = { method = InstallViewModel.Method.DIRECT },
+                                )
+                            }
+                            MethodCard(
+                                title = stringResource(CoreR.string.install_method_patch_title),
+                                description = stringResource(CoreR.string.install_method_patch_desc),
+                                icon = Icons.Default.FileOpen,
+                                selected = method == InstallViewModel.Method.PATCH,
+                                onSelect = { method = InstallViewModel.Method.PATCH },
                             )
+                            if (!installVm.noSecondSlot) {
+                                MethodCard(
+                                    title = stringResource(CoreR.string.install_method_slot_title),
+                                    description = stringResource(CoreR.string.install_method_slot_desc),
+                                    icon = Icons.Default.Update,
+                                    selected = method == InstallViewModel.Method.INACTIVE_SLOT,
+                                    onSelect = { method = InstallViewModel.Method.INACTIVE_SLOT },
+                                )
+                            }
                         }
                     }
+
+                    if (!installVm.skipOptions) {
+                        InstallOptionsSection()
+                    }
+
+                    Button(
+                        onClick = {
+                            onDismiss()
+                            installVm.selectMethod(method)
+                            if (method == InstallViewModel.Method.DIRECT) installVm.install()
+                        },
+                        shape = RoundedCornerShape(28.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                    ) {
+                        Text(
+                            text = stringResource(CoreR.string.install),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MethodCard(
+    title: String,
+    description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            Spacer(Modifier.width(12.dp))
+            Icon(imageVector = icon, contentDescription = null)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.topjohnwu.magisk.ui.superuser
 
+import com.topjohnwu.magisk.ui.SettingsGearAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import com.topjohnwu.magisk.ui.component.DialogTone
 import com.topjohnwu.magisk.ui.component.MagiskDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,6 +98,7 @@ fun SuperuserScreen(
             TopAppBar(
                 title = { Text(stringResource(CoreR.string.superuser)) },
                 actions = {
+                    SettingsGearAction()
                     // Always reachable, independent of the floating button
                     IconButton(onClick = openGrant) {
                         Icon(
@@ -371,6 +374,7 @@ private fun SwitchModeDialog(
 ) {
     MagiskDialog(
         onDismissRequest = onDismiss,
+        iconTone = DialogTone.Warning,
         icon = { Icon(imageVector = Icons.Default.Warning, contentDescription = null) },
         title = stringResource(CoreR.string.su_switch_mode_title),
         confirmText = stringResource(CoreR.string.su_confirm),

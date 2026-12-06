@@ -1,5 +1,6 @@
 package com.topjohnwu.magisk.ui.home
 
+import com.topjohnwu.magisk.ui.SettingsGearAction
 import android.os.Build
 import android.os.PowerManager
 import androidx.compose.foundation.background
@@ -229,6 +230,7 @@ fun HomeScreen(
                 title = { Text(stringResource(CoreR.string.section_home)) },
                 scrollBehavior = scrollBehavior,
                 actions = {
+                    SettingsGearAction()
                     if (Info.env.isActive) {
                         IconButton(onClick = { viewModel.onDeletePressed() }) {
                             Icon(
@@ -279,7 +281,11 @@ fun HomeScreen(
                     onInstallClicked = { showInstallDialog = true }
                 )
 
-                StatusCard()
+                HomeCountCards()
+
+                SystemInfoCard()
+
+                FeatureChips()
 
                 AppCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -848,6 +854,7 @@ private fun UninstallComposableDialog(
     MagiskDialog(
         modifier = modifier,
         onDismissRequest = onDismiss,
+        iconTone = com.topjohnwu.magisk.ui.component.DialogTone.Danger,
         icon = {
             androidx.compose.material3.Icon(
                 imageVector = androidx.compose.material.icons.Icons.Default.Delete,

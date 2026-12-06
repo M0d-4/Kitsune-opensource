@@ -1,5 +1,7 @@
 package com.topjohnwu.magisk.ui.deny
 
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -107,7 +109,18 @@ fun DenyListScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(titleRes)) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (titleRes == CoreR.string.denylist) Icons.Default.VisibilityOff
+                            else Icons.Default.Security,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(stringResource(titleRes), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                },
                 navigationIcon = {
                     IconButton(
                         onClick = {
@@ -149,6 +162,26 @@ fun DenyListScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
             )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                androidx.compose.material3.FilterChip(
+                    selected = showSystem,
+                    onClick = { viewModel.setShowSystem(!showSystem) },
+                    label = { Text(stringResource(CoreR.string.denylist_filter_system)) },
+                    shape = RoundedCornerShape(14.dp),
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = stringResource(CoreR.string.denylist_apps_count, apps.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             if (loading) {
                 Box(
@@ -226,7 +259,7 @@ private fun SearchInput(
                 }
             }
         } else null,
-        shape = SearchBarDefaults.inputFieldShape,
+        shape = RoundedCornerShape(28.dp),
         singleLine = true,
         colors = TextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

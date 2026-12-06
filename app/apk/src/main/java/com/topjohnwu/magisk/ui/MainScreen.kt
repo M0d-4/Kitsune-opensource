@@ -1,5 +1,14 @@
 package com.topjohnwu.magisk.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.draw.clip
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -81,11 +90,92 @@ import kotlinx.coroutines.launch
 import com.topjohnwu.magisk.core.R as CoreR
 
 enum class Tab(val titleRes: Int, val iconRes: Int) {
+    HOME(CoreR.string.section_home, R.drawable.ic_home),
     MODULES(CoreR.string.modules, R.drawable.ic_module),
     SUPERUSER(CoreR.string.superuser, CoreR.drawable.ic_superuser),
-    HOME(CoreR.string.section_home, R.drawable.ic_home),
     LOG(CoreR.string.logs, R.drawable.ic_bug),
     SETTINGS(CoreR.string.settings, R.drawable.ic_settings);
+}
+
+/** Lets any screen switch the main pager to another tab (used by the header gear). */
+val LocalNavigateToTab = androidx.compose.runtime.staticCompositionLocalOf<(Tab) -> Unit> { {} }
+
+/** Circled settings button shown in the top bars. */
+@Composable
+fun SettingsGearAction() {
+    val navigate = LocalNavigateToTab.current
+    androidx.compose.foundation.layout.Box(
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+        modifier = Modifier
+            .padding(horizontal = 4.dp)
+            .size(40.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)
+            .clickable { navigate(Tab.SETTINGS) }
+    ) {
+        Icon(
+            imageVector = ImageVector.vectorResource(Tab.SETTINGS.iconRes),
+            contentDescription = stringResource(CoreR.string.settings),
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+/** Floating pill shaped bar; only the selected tab shows its label. */
+@Composable
+private fun FloatingNavBar(
+    tabs: List<Tab>,
+    selected: Tab?,
+    onSelect: (Tab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(34.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 3.dp,
+        shadowElevation = 8.dp,
+        modifier = modifier,
+    ) {
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier.padding(8.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            tabs.forEach { tab ->
+                val isSelected = tab == selected
+                androidx.compose.foundation.layout.Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    modifier = Modifier
+                        .height(52.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                            else androidx.compose.ui.graphics.Color.Transparent
+                        )
+                        .clickable { onSelect(tab) }
+                        .padding(horizontal = if (isSelected) 18.dp else 14.dp)
+                ) {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(tab.iconRes),
+                        contentDescription = stringResource(tab.titleRes),
+                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    if (isSelected) {
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(tab.titleRes),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -158,6 +248,137 @@ fun MainScreen(
 
     // The explicit focus wiring below assumes the FAB sits above a bottom bar, so only apply
     // it in bar mode. With a rail, the default 2D focus search works as is.
+    val navigateToTab: (Tab) -> Unit = { tab ->
+        val page = visibleTabs.indexOf(tab)
+        if (page >= 0) scope.launch { pagerState.animateScrollToPage(page) }
+    }
+
+    val pagerContent: @Composable () -> Unit = {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 0,
+            // With a rail, switch tabs only through the rail, not with trackpad swipes
+            userScrollEnabled = isBar,
+        ) { page ->
+            val isCurrentPage = pagerState.currentPage == page
+            val childOwner = rememberNavigationEventDispatcherOwner(enabled = isCurrentPage)
+            CompositionLocalProvider(
+                LocalNavigationEventDispatcherOwner provides childOwner,
+            ) {
+                val tab = visibleTabs[page]
+                Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .focusProperties {
+                        onEnter = {
+                            if (!isCurrentPage) {
+                                cancelFocusChange()
+                            }
+                        }
+                        onExit = {
+                            // With a rail, nothing is below the page, so don't let DPAD_DOWN
+                            // jump into the rail; leaving to the rail is done with DPAD_LEFT.
+                            val dir = requestedFocusDirection
+                            if (dir == FocusDirection.Up ||
+                                (!isBar && dir == FocusDirection.Down) ||
+                                (isBar && (dir == FocusDirection.Left || dir == FocusDirection.Right))
+                            ) {
+                                cancelFocusChange()
+                            }
+                        }
+                        if (isBar && (tab == Tab.MODULES || tab == Tab.SUPERUSER)) {
+                            down = fabFocusRequester
+                        }
+                    }
+                    .focusGroup()
+            ) {
+                when (visibleTabs[page]) {
+                    Tab.HOME -> {
+                        val vm: HomeViewModel = viewModel(factory = VMFactory)
+                        val installVm: InstallViewModel = viewModel(factory = VMFactory)
+                        LaunchedEffect(isCurrentPage) {
+                            if (isCurrentPage) vm.startLoading()
+                        }
+                        CollectNavEvents(vm, navigator)
+                        CollectNavEvents(installVm, navigator)
+                        HomeScreen(vm, installVm)
+                    }
+                    Tab.SUPERUSER -> {
+                        val activity = LocalActivity.current as? ComponentActivity
+                        val vm: SuperuserViewModel = superuserViewModel
+                            ?: if (activity != null) {
+                                viewModel(viewModelStoreOwner = activity, factory = VMFactory)
+                            } else {
+                                viewModel(factory = VMFactory)
+                            }
+                        LaunchedEffect(isCurrentPage) {
+                            if (isCurrentPage) vm.startLoading()
+                        }
+                        CollectNavEvents(vm, navigator)
+                        SuperuserScreen(
+                            viewModel = vm,
+                            onRegisterFab = if (isBar) null else { { superuserFabAction = it } },
+                            isFabAtBottom = isBar,
+                            contentFocusRequester = superuserContentFocusRequester,
+                        )
+                    }
+                    Tab.LOG -> {
+                        val vm: LogViewModel = viewModel(factory = VMFactory)
+                        LaunchedEffect(isCurrentPage) {
+                            if (isCurrentPage) vm.startLoading()
+                        }
+                        LogScreen(vm)
+                    }
+                    Tab.MODULES -> {
+                        val vm: ModuleViewModel = viewModel(factory = VMFactory)
+                        LaunchedEffect(isCurrentPage) {
+                            if (isCurrentPage) vm.startLoading()
+                        }
+                        CollectNavEvents(vm, navigator)
+                        ModuleScreen(
+                            viewModel = vm,
+                            // In bar mode the screen draws its own expandable FAB menu
+                            onRegisterFab = if (isBar) null else { { moduleFabAction = it } },
+                            isFabAtBottom = isBar,
+                            contentFocusRequester = moduleContentFocusRequester,
+                        )
+                    }
+                    Tab.SETTINGS -> {
+                        val vm: SettingsViewModel = viewModel(factory = VMFactory)
+                        CollectNavEvents(vm, navigator)
+                        SettingsScreen(vm)
+                    }
+                }
+            }
+            }
+        }
+    }
+
+    CompositionLocalProvider(LocalNavigateToTab provides navigateToTab) {
+        if (isBar) {
+            // Floating pill bar over the content, Settings is reached with the header gear
+            val barTabs = visibleTabs.filter { it != Tab.SETTINGS }
+            val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            Box(modifier = modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .consumeWindowInsets(WindowInsets.navigationBars)
+                        .padding(bottom = 84.dp + bottomInset)
+                ) {
+                    pagerContent()
+                }
+                FloatingNavBar(
+                    tabs = barTabs,
+                    selected = visibleTabs.getOrNull(pagerState.currentPage),
+                    onSelect = navigateToTab,
+                    modifier = Modifier
+                        .align(androidx.compose.ui.Alignment.BottomCenter)
+                        .padding(bottom = bottomInset + 12.dp),
+                )
+            }
+        } else {
     NavigationSuiteScaffold(
         modifier = modifier.fillMaxSize(),
         navigationSuiteType = navType,
@@ -242,102 +463,7 @@ fun MainScreen(
             }
         },
     ) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize(),
-            beyondViewportPageCount = 0,
-            // With a rail, switch tabs only through the rail, not with trackpad swipes
-            userScrollEnabled = isBar,
-        ) { page ->
-            val isCurrentPage = pagerState.currentPage == page
-            val childOwner = rememberNavigationEventDispatcherOwner(enabled = isCurrentPage)
-            CompositionLocalProvider(
-                LocalNavigationEventDispatcherOwner provides childOwner,
-            ) {
-                val tab = visibleTabs[page]
-                Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .focusProperties {
-                        onEnter = {
-                            if (!isCurrentPage) {
-                                cancelFocusChange()
-                            }
-                        }
-                        onExit = {
-                            // With a rail, nothing is below the page, so don't let DPAD_DOWN
-                            // jump into the rail; leaving to the rail is done with DPAD_LEFT.
-                            val dir = requestedFocusDirection
-                            if (dir == FocusDirection.Up ||
-                                (!isBar && dir == FocusDirection.Down) ||
-                                (isBar && (dir == FocusDirection.Left || dir == FocusDirection.Right))
-                            ) {
-                                cancelFocusChange()
-                            }
-                        }
-                        if (isBar && (tab == Tab.MODULES || tab == Tab.SUPERUSER)) {
-                            down = fabFocusRequester
-                        }
-                    }
-                    .focusGroup()
-            ) {
-                when (visibleTabs[page]) {
-                    Tab.HOME -> {
-                        val vm: HomeViewModel = viewModel(factory = VMFactory)
-                        val installVm: InstallViewModel = viewModel(factory = VMFactory)
-                        LaunchedEffect(isCurrentPage) {
-                            if (isCurrentPage) vm.startLoading()
-                        }
-                        CollectNavEvents(vm, navigator)
-                        CollectNavEvents(installVm, navigator)
-                        HomeScreen(vm, installVm)
-                    }
-                    Tab.SUPERUSER -> {
-                        val activity = LocalActivity.current as? ComponentActivity
-                        val vm: SuperuserViewModel = superuserViewModel
-                            ?: if (activity != null) {
-                                viewModel(viewModelStoreOwner = activity, factory = VMFactory)
-                            } else {
-                                viewModel(factory = VMFactory)
-                            }
-                        LaunchedEffect(isCurrentPage) {
-                            if (isCurrentPage) vm.startLoading()
-                        }
-                        CollectNavEvents(vm, navigator)
-                        SuperuserScreen(
-                            viewModel = vm,
-                            onRegisterFab = { superuserFabAction = it },
-                            isFabAtBottom = isBar,
-                            contentFocusRequester = superuserContentFocusRequester,
-                        )
-                    }
-                    Tab.LOG -> {
-                        val vm: LogViewModel = viewModel(factory = VMFactory)
-                        LaunchedEffect(isCurrentPage) {
-                            if (isCurrentPage) vm.startLoading()
-                        }
-                        LogScreen(vm)
-                    }
-                    Tab.MODULES -> {
-                        val vm: ModuleViewModel = viewModel(factory = VMFactory)
-                        LaunchedEffect(isCurrentPage) {
-                            if (isCurrentPage) vm.startLoading()
-                        }
-                        CollectNavEvents(vm, navigator)
-                        ModuleScreen(
-                            viewModel = vm,
-                            onRegisterFab = { moduleFabAction = it },
-                            isFabAtBottom = isBar,
-                            contentFocusRequester = moduleContentFocusRequester,
-                        )
-                    }
-                    Tab.SETTINGS -> {
-                        val vm: SettingsViewModel = viewModel(factory = VMFactory)
-                        CollectNavEvents(vm, navigator)
-                        SettingsScreen(vm)
-                    }
-                }
-            }
+                pagerContent()
             }
         }
     }

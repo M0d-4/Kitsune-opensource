@@ -1,5 +1,25 @@
 package com.topjohnwu.magisk.ui.flash
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -91,38 +111,112 @@ fun FlashScreen(
                         )
                     }
                 },
-                actions = {
+                scrollBehavior = scrollBehavior
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Status panel
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = when (flashState) {
+                    FlashViewModel.State.FAILED -> MaterialTheme.colorScheme.errorContainer
+                    else -> MaterialTheme.colorScheme.primaryContainer
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Icon(
+                        imageVector = when (flashState) {
+                            FlashViewModel.State.SUCCESS -> Icons.Default.CheckCircle
+                            FlashViewModel.State.FAILED -> Icons.Default.Error
+                            else -> Icons.Default.HourglassTop
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(
+                                when (flashState) {
+                                    FlashViewModel.State.SUCCESS -> CoreR.string.flash_result_success
+                                    FlashViewModel.State.FAILED -> CoreR.string.flash_result_failed
+                                    else -> CoreR.string.flash_result_running
+                                }
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        val sub = when {
+                            flashState == FlashViewModel.State.FAILED -> CoreR.string.flash_result_failed_msg
+                            flashState == FlashViewModel.State.SUCCESS && showReboot -> CoreR.string.flash_result_reboot
+                            else -> null
+                        }
+                        if (sub != null) {
+                            Text(
+                                text = stringResource(sub),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
                     if (finished) {
-                        IconButton(
-                            onClick = saveLog
-                        ) {
+                        IconButton(onClick = saveLog) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_save),
                                 contentDescription = stringResource(CoreR.string.menuSaveLog),
                             )
                         }
                     }
+                }
+            }
+
+            TerminalScreen(
+                emulator = viewModel.emulator,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp)),
+                onResized = viewModel::onTerminalResized,
+            )
+
+            if (finished) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(CoreR.string.back))
+                    }
+                    Spacer(Modifier.weight(1f))
                     if (flashState == FlashViewModel.State.SUCCESS && showReboot) {
-                        IconButton(
-                            onClick = { viewModel.restartPressed() }
+                        Button(
+                            onClick = { viewModel.restartPressed() },
+                            shape = RoundedCornerShape(28.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_restart),
-                                contentDescription = stringResource(CoreR.string.reboot),
-                            )
+                            Icon(painterResource(R.drawable.ic_restart), contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(CoreR.string.reboot))
                         }
                     }
-                },
-                scrollBehavior = scrollBehavior
-            )
+                }
+            }
         }
-    ) { padding ->
-        TerminalScreen(
-            emulator = viewModel.emulator,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            onResized = viewModel::onTerminalResized,
-        )
     }
 }

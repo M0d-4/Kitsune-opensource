@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.topjohnwu.magisk.arch.AsyncLoadViewModel
+import com.topjohnwu.magisk.core.AppContext
 import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.Info
 import com.topjohnwu.magisk.core.download.Subject
@@ -130,6 +131,49 @@ class ModuleViewModel : AsyncLoadViewModel() {
 
     fun confirmLocalInstall(uri: Uri) {
         navigateTo(Route.Flash(Const.Value.FLASH_ZIP, uri.toString()))
+    }
+
+    /** Archives /data/adb/modules into the public Downloads folder. */
+    fun backupModules() {
+        viewModelScope.launch {
+            val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+                .format(java.util.Date())
+            val out = "/sdcard/Download/Kitsune-modules-$stamp.tar.gz"
+            val ok = withContext(Dispatchers.IO) {
+                com.topjohnwu.superuser.Shell
+                    .cmd("tar -czf '$out' -C /data/adb modules")
+                    .exec().isSuccess
+            }
+            if (ok) showToast(AppContext.getString(CoreR.string.module_backup_done, out))
+            else showToast(CoreR.string.module_backup_failed)
+        }
+    }
+
+    /** Restores a backup made by [backupModules]; takes effect after a reboot. */
+    fun restoreModules(uri: Uri) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    val tmp = java.io.File(AppContext.cacheDir, "modules-restore.tar.gz")
+                    AppContext.contentResolver.openInputStream(uri)!!.use { input ->
+                        tmp.outputStream().use { input.copyTo(it) }
+                    }
+                    tmp.setReadable(true, false)
+                    val r = com.topjohnwu.superuser.Shell.cmd(
+                        "rm -rf /data/adb/modules_update",
+                        "mkdir -p /data/adb/modules_update",
+                        "tar -xzf '${tmp.path}' -C /data/adb/modules_update --strip-components=1"
+                    ).exec().isSuccess
+                    tmp.delete()
+                    r
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            showToast(
+                if (ok) CoreR.string.module_restore_done else CoreR.string.module_restore_failed
+            )
+        }
     }
 
     fun runAction(dir: String, name: String) {

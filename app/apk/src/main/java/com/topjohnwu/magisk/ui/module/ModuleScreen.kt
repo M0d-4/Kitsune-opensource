@@ -1,5 +1,12 @@
 package com.topjohnwu.magisk.ui.module
 
+import com.topjohnwu.magisk.ui.SettingsGearAction
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.Close
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -144,6 +151,11 @@ fun ModuleScreen(
         }
     }
 
+    var fabExpanded by remember { mutableStateOf(false) }
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) viewModel.restoreModules(uri)
+    }
+
     DisposableEffect(onRegisterFab) {
         onRegisterFab?.invoke { filePicker.launch("application/zip") }
         onDispose {
@@ -177,6 +189,7 @@ fun ModuleScreen(
             TopAppBar(
                 title = { Text(stringResource(CoreR.string.modules)) },
                 actions = {
+                    SettingsGearAction()
                     IconButton(onClick = { multiFilePicker.launch("application/zip") }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
@@ -189,17 +202,31 @@ fun ModuleScreen(
         },
         floatingActionButton = {
             if (onRegisterFab == null) {
-                FloatingActionButton(
-                    onClick = { filePicker.launch("application/zip") },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    content = {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(CoreR.string.module_action_install_external),
-                            modifier = Modifier.size(28.dp),
-                        )
-                    },
+                ModuleFabMenu(
+                    expanded = fabExpanded,
+                    onToggle = { fabExpanded = !fabExpanded },
+                    actions = listOf(
+                        FabAction(CoreR.string.module_fab_browse, Icons.Default.CloudDownload) {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://github.com/Magisk-Modules-Alt-Repo")
+                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        },
+                        FabAction(CoreR.string.module_fab_install, Icons.Default.FolderOpen) {
+                            filePicker.launch("application/zip")
+                        },
+                        FabAction(CoreR.string.module_fab_bulk, Icons.Default.LibraryAdd) {
+                            multiFilePicker.launch("application/zip")
+                        },
+                        FabAction(CoreR.string.module_fab_backup, Icons.Default.CloudUpload) {
+                            viewModel.backupModules()
+                        },
+                        FabAction(CoreR.string.module_fab_restore, Icons.Default.History) {
+                            restorePicker.launch("*/*")
+                        },
+                    ),
                 )
             }
         }
@@ -547,6 +574,78 @@ private fun OnlineModuleDialog(
         MarkdownTextAsync {
             val str = svc.fetchString(item.changelog)
             if (str.length > 1000) str.substring(0, 1000) else str
+        }
+    }
+}
+
+private class FabAction(
+    val label: Int,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun ModuleFabMenu(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    actions: List<FabAction>,
+) {
+    Column(
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                actions.forEach { action ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        androidx.compose.material3.Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.clickable {
+                                onToggle()
+                                action.onClick()
+                            },
+                        ) {
+                            Text(
+                                text = stringResource(action.label),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                            )
+                        }
+                        androidx.compose.material3.SmallFloatingActionButton(
+                            onClick = {
+                                onToggle()
+                                action.onClick()
+                            },
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Icon(imageVector = action.icon, contentDescription = null)
+                        }
+                    }
+                }
+            }
+        }
+        FloatingActionButton(
+            onClick = onToggle,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ) {
+            Icon(
+                imageVector = if (expanded) Icons.Default.Close else Icons.Default.Add,
+                contentDescription = stringResource(CoreR.string.module_action_install_external),
+                modifier = Modifier.size(28.dp),
+            )
         }
     }
 }

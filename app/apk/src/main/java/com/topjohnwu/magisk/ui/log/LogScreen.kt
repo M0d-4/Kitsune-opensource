@@ -1,5 +1,6 @@
 package com.topjohnwu.magisk.ui.log
 
+import com.topjohnwu.magisk.ui.SettingsGearAction
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -120,6 +121,7 @@ fun LogScreen(
                 TopAppBar(
                     title = { Text(stringResource(CoreR.string.logs)) },
                     actions = {
+                        SettingsGearAction()
                         if (isMagiskLogPage) {
                             IconButton(onClick = saveMagiskLog) {
                                 Icon(
