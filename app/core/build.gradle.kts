@@ -22,7 +22,6 @@ android {
     defaultConfig {
         buildConfigField("String", "APP_PACKAGE_NAME", "\"io.github.x0eg0.magisk\"")
         buildConfigField("int", "APP_VERSION_CODE", "${Config.versionCode}")
-        buildConfigField("String", "APP_VERSION_NAME", "\"${Config.version}\"")
         consumerProguardFile("proguard-rules.pro")
     }
 

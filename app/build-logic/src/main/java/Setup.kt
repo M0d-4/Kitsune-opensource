@@ -34,9 +34,6 @@ internal val Project.androidApp: ApplicationExtension
 private fun Project.androidComponents(configure: Action<AndroidComponentsExtension<*, *, *>>) =
     extensions.configure(AndroidComponentsExtension::class.java, configure)
 
-private val Project.androidComponents: AndroidComponentsExtension<*, *, *>
-    get() = extensions["androidComponents"] as AndroidComponentsExtension<*, *, *>
-
 internal fun Project.androidAppComponents(configure: Action<ApplicationAndroidComponentsExtension>) =
     extensions.configure(ApplicationAndroidComponentsExtension::class.java, configure)
 
@@ -48,8 +45,6 @@ fun Project.setupCommon() {
             }
         }
         buildToolsVersion = "37.0.0"
-        ndkPath = "${androidComponents.sdkComponents.sdkDirectory.get().asFile}/ndk/magisk"
-        ndkVersion = "30.0.16248370"
 
         defaultConfig.apply {
             minSdk = 24
@@ -244,6 +239,7 @@ fun Project.setupAppCommon() {
         packaging {
             jniLibs {
                 useLegacyPackaging = true
+                keepDebugSymbols += "**/*.so"
             }
         }
     }
@@ -286,7 +282,6 @@ fun Project.setupMainApk() {
             versionCode = Config.versionCode
             ndk {
                 abiFilters += ABI_SUPPORT_LIST
-                debugSymbolLevel = "FULL"
             }
         }
     }

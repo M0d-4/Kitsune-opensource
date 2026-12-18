@@ -84,7 +84,6 @@
     <string name="home_info_abi">ABI</string>
     <string name="home_info_kernel">Kernel</string>
     <string name="home_info_daemon">Daemon</string>
-    <string name="install_method_title">Installation Method</string>
     <string name="install_method_direct_desc">Patch and install to current active slot</string>
     <string name="install_method_patch_title">Select and Patch a File</string>
     <string name="install_method_patch_desc">Patch a boot/init_boot image file</string>

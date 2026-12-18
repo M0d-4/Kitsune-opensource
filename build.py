@@ -4,6 +4,7 @@ import functools
 import glob
 import os
 import re
+import shlex
 import shutil
 import ssl
 import stat
@@ -273,7 +274,6 @@ def dump_flags_native():
     flag_txt = "#pragma once\n"
     flag_txt += f'#define MAGISK_VERSION      "{config["version"]}"\n'
     flag_txt += f'#define MAGISK_VER_CODE     {config["versionCode"]}\n'
-    flag_txt += f"#define MAGISK_DEBUG        {0 if args.release else 1}\n"
 
     native_gen_path = Path("native", "out", "generated")
     native_gen_path.mkdir(mode=0o755, parents=True, exist_ok=True)
@@ -732,7 +732,7 @@ def patch():
     src_file = f"/data/local/tmp/{input_file.name}"
     out_file = f"{src_file}.magisk"
 
-    proc = execv([adb_path(), "shell", "sh", f"/data/local/tmp/{script}", src_file])
+    proc = execv([adb_path(), "shell", "sh", f"/data/local/tmp/{script}", shlex.quote(src_file)])
     if proc.returncode != 0:
         error(f"{script} failed!")
 

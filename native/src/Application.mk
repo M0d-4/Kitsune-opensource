@@ -4,18 +4,18 @@ APP_CPPFLAGS     := -std=c++23
 APP_STL          := none
 APP_PLATFORM     := android-24
 APP_THIN_ARCHIVE := true
-APP_STRIP_MODE   := none
+APP_STRIP_MODE   := --strip-all
 
 ifdef MAGISK_DEBUG
 
 NDK_APP_OUT 	 := ./obj/debug
-APP_CFLAGS       += -flto=thin -gdwarf-4
+APP_CFLAGS       += -flto=thin -gdwarf-4 -DMAGISK_DEBUG=1
 APP_LDFLAGS      += -flto=thin
 
 else
 
 NDK_APP_OUT 	 := ./obj/release
-APP_CFLAGS       += -flto
+APP_CFLAGS       += -flto -DMAGISK_DEBUG=0
 APP_LDFLAGS      += -flto -Wl,--icf=all
 
 endif

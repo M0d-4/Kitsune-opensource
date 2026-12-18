@@ -109,7 +109,7 @@ class NetworkService(
     private fun Release.asRemoteInfo(): UpdateInfo {
         val remoteVersion = Regex("Version: `([^`]+)`").find(body)?.groupValues?.get(1)
             ?: tag.removePrefix("v")
-        val installedVersion = BuildConfig.APP_VERSION_NAME.removePrefix("v")
+        val installedVersion = Info.appVersionName.removePrefix("v")
         val isNewer = remoteVersion.removePrefix("v") != installedVersion
         val apk = assets.firstOrNull { it.name.endsWith(".apk") }
         return UpdateInfo(
