@@ -265,7 +265,7 @@ impl SuAppContext<'_> {
         // "su -c cmd args" without quoting is the legacy syntax, flag it in the log
         if self.request.command.len() >= 4
             && self.request.command[1] == "-c"
-            && !self.request.command[2].contains(' ')
+            && !self.request.command[2].contains(b" ")
         {
             command = format!("(Syntax Error) {}", command);
         }
